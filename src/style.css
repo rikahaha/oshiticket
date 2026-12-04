@@ -77,3 +77,7 @@ figure img{display:block;max-width:100%;max-height:72dvh;object-fit:contain}
 .round-card h3{overflow-wrap:anywhere}
 fieldset legend{padding:0 6px;color:var(--purple);font-weight:650;overflow-wrap:anywhere}
 .danger{background:#ffe7e3;color:#862d26}
+.copy-picker{border:1px solid var(--line);border-radius:14px;background:#fcfaff;padding:0 12px 12px;margin-bottom:16px}
+.copy-picker button{margin-top:8px}
+.copy-picker button:disabled{opacity:.55;cursor:default}
+#copy-result:not(:empty){display:block;margin-top:6px;font-size:.81rem;color:var(--purple)}

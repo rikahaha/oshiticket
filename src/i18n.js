@@ -25,6 +25,9 @@ const words = {
   confirmImage:['移除这张图片？','この画像を削除しますか？','Remove this image?'], stopOther:['停止跟踪其余未申请轮次','他の未申込受付の追跡を停止','Stop tracking other unentered rounds'],
   resumeRound:['恢复轮次跟踪','受付の追跡を再開','Resume round'], paused:['已停止跟踪','追跡停止中','Tracking paused'], saveRound:['保存轮次','受付を保存','Save round'],
   orderError:['截止时间不能早于开始时间。','締切は開始日時以降にしてください。','The deadline cannot be before the start.']
+  ,copyLive:['从已有 Live 复制','既存のライブからコピー','Copy from an existing Live'], chooseLive:['选择一场 Live','ライブを選択','Select a Live'],
+  useLive:['填入基本信息','基本情報をコピー','Copy basic details'], copyHelp:['只填入名称、艺人和场地。日期、时段和票务信息不从原场复制。','公演名・出演者・会場のみコピーします。日時やチケット情報はコピーしません。','Copies only the name, artists and venue. Dates, times and ticket information are not copied.'],
+  copiedLive:['已填入基本信息，保存后将新建一场 Live。','基本情報を入力しました。保存すると新しいライブが作成されます。','Basic details copied. Saving creates a new Live.']
 };
 export const locales = ['zh-CN','ja-JP','en'];
 export const translator = lang => key => words[key]?.[Math.max(0,locales.indexOf(lang))] ?? key;

@@ -96,15 +96,40 @@ function field(k, val='', required=false, label=k) {
 const methodSelect = method => `<label>${t('method')}<select name="method">${methods.map(k=>`<option value="${k}" ${k===method?'selected':''}>${t(k)}</option>`).join('')}</select></label>`;
 const roundInputs = r => field('roundName',r?.name||'',false,'roundName')+methodSelect(r?.method||'unspecified')+
   roundFields.map(k=>field(k,r?.[k]||'')).join('')+statusSelect(r?.status||'waiting');
+function copyPicker() {
+  if (!lives.length) return '';
+  const choices=[...lives].sort((a,b)=>byShow(b,a));
+  return `<div class="copy-picker"><label>${t('copyLive')}
+    <select id="copy-source" aria-describedby="copy-help"><option value="">${t('chooseLive')}</option>
+      ${choices.map(l=>`<option value="${esc(l.id)}">${esc([l.name,l.date,l.time,l.venue].filter(Boolean).join(' · '))}</option>`).join('')}
+    </select></label><small id="copy-help">${t('copyHelp')}</small>
+    ${button(t('useLive'),'copy-live','soft','disabled')}<span id="copy-result" role="status"></span></div>`;
+}
+function copyIntoForm() {
+  const source=document.querySelector('#copy-source');
+  const live=lives.find(l=>l.id===source.value);
+  if(!live) return;
+  const form=source.form;
+  for(const key of ['name','venue']) {
+    form.elements[key].value=live[key];
+    form.elements[key].setCustomValidity('');
+  }
+  draftArtists=[...live.artists];
+  document.querySelector('#artist-input').value='';
+  document.querySelector('#chips').innerHTML=chips();
+  if(live.venue) form.querySelector('details').open=true;
+  document.querySelector('#copy-result').textContent=t('copiedLive');
+}
 function form(l) {
   draftArtists=[...(l?.artists || [])];
   const f=k=>field(k,l?.[k]??(k==='date'?(page==='calendar'?selected:jstDate()):''),['name','date'].includes(k));
   const available = artistNames();
   return heading(t(l?'edit':'add'),t('optional'))+`<form id="live-form">
+  ${l?'':copyPicker()}
   ${f('name')}${f('date')}
   <label for="artist-input">${t('artists')}</label><div id="chips">${chips()}</div>
   <div class="inline"><input id="artist-input" placeholder="${t('artistHint')}" list="known-artists"><datalist id="known-artists">${available.map(a=>`<option value="${esc(a)}"></option>`).join('')}</datalist>${button(t('addArtist'),'artist-add','soft')}</div>
-  ${f('announcement')}
+  ${l?f('announcement'):''}
   <details ${l?'open':''}><summary>${t('details')} · JST</summary>${fields.slice(3).map(f).join('')}
   <fieldset><legend>${esc(roundName(l?.rounds[0]||{}))}</legend>${roundInputs(l?.rounds[0])}</fieldset></details>
   <button class="primary wide" type="submit">${t('save')}</button></form>`;
@@ -223,6 +248,7 @@ root.addEventListener('click',event=>{
     case 'ticket': backView=view; current=id; imageIndex=0; navigate('ticket'); break;
     case 'image': imageIndex=Number(index); navigate('image'); break;
     case 'ticket-index': imageIndex=Number(index); render(); break;
+    case 'copy-live': copyIntoForm(); break;
     case 'artist-add': addArtist(); break;
     case 'artist-remove': draftArtists.splice(Number(index),1); document.querySelector('#chips').innerHTML=chips(); break;
     case 'prev': case 'following': {
@@ -278,7 +304,7 @@ root.addEventListener('submit',e=>{
   if(document.querySelector('#artist-input').value.trim()) addArtist();
   run(async()=>{
     const l={pickedUp:false,notGoing:false,images:[],...existing,
-      ...Object.fromEntries(fields.map(k=>[k,data[k]])),
+      ...Object.fromEntries(fields.map(k=>[k,data[k]??''])),
       id:existing?.id||crypto.randomUUID(),artists:[...draftArtists],rounds:[r,...(existing?.rounds.slice(1)||[])]};
     if(existing) await update(existing.id,l); else await commit([...lives,l]);
     current=l.id; navigate('detail');
@@ -286,6 +312,7 @@ root.addEventListener('submit',e=>{
 });
 root.addEventListener('change',e=>{
   const el=e.target;
+  if(el.id==='copy-source'){root.querySelector('[data-act="copy-live"]').disabled=!el.value;root.querySelector('#copy-result').textContent='';}
   if(el.id==='artist-filter'){filter[page]=el.value;render();}
   if(el.id==='language'){lang=el.value;localStorage.setItem('oshi-lang',lang);render();}
   if(el.id==='detail-status') run(async()=>{await changeRound(activeLive(),activeLive().rounds[0].id,{status:el.value});render();});
