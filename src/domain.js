@@ -1,0 +1,53 @@
+export const statuses = ['waiting','applied','won','lost','bought','paid','door'];
+export const methods = ['unspecified','lottery','firstCome'];
+export const nodes = ['sale','lotteryStart','deadline','result','payment'];
+export const pickupNodes = ['pickupStart','pickupEnd'];
+export const roundFields = ['platform','saleUrl','paymentUrl',...nodes];
+export const pending = status => status === 'waiting';
+export const purchased = live => live.rounds.some(r => ['paid','bought'].includes(r.status));
+export const roundTemplate = () => ({
+  id:crypto.randomUUID(), name:'', method:'unspecified', status:'waiting', paused:false,
+  ...Object.fromEntries(roundFields.map(k=>[k,'']))
+});
+export function upgrade(live) {
+  if (Array.isArray(live.rounds)) return live;
+  const {status,platform,saleUrl,paymentUrl,sale,deadline,result,payment,...show}=live;
+  return {...show,rounds:[{id:'default',name:'',method:'unspecified',paused:false,status,platform,saleUrl,paymentUrl,sale,deadline,result,payment,lotteryStart:''}],
+    pickupStart:'',pickupEnd:'',pickupUrl:'',pickedUp:false,notGoing:false};
+}
+export const jstDate = (ms = Date.now()) => new Date(ms + 32400000).toISOString().slice(0,10);
+export const instant = value => value ? Date.parse(value + '+09:00') : NaN;
+export const dayAfter = date => new Date(Date.parse(date) + 86400000).toISOString().slice(0,10);
+export const archived = (live, now) => live.notGoing || now >= instant(live.end || dayAfter(live.date) + 'T00:00');
+export const byShow = (a,b) => (a.date + (a.time || '99:99')).localeCompare(b.date + (b.time || '99:99'));
+export const matches = (live, artist, query = '') => (!artist || live.artists.includes(artist)) &&
+  [live.name, live.venue, ...live.artists].some(s => s.toLowerCase().includes(query.trim().toLowerCase()));
+export function ticketDates(live) {
+  return [...live.rounds.flatMap(round=>nodes.filter(key=>round[key]).map(key=>({key,at:round[key],round}))),
+    ...pickupNodes.filter(key=>purchased(live)&&live[key]).map(key=>({key,at:live[key]}))];
+}
+export function reminders(lives, now) {
+  const today = jstDate(now);
+  return lives.filter(l => !archived(l,now)).flatMap(live => ticketDates(live).flatMap(({round,key,at})=>{
+    const when = instant(at);
+    if (!Number.isFinite(when)) return [];
+    let label = key;
+    if (round) {
+      if (round.paused) return [];
+      const eligible = {
+        sale: pending(round.status),
+        lotteryStart: pending(round.status) && (!round.deadline || now < instant(round.deadline)),
+        deadline: pending(round.status),
+        result: round.status === 'applied' && when <= now,
+        payment: round.status === 'won'
+      };
+      if (!eligible[key]) return [];
+      if (key==='lotteryStart') label=when>now?'openingSoon':'canApply';
+    } else {
+      if (!purchased(live) || live.pickedUp || (live.pickupStart && now < instant(live.pickupStart))) return [];
+      if (key==='pickupStart' && live.pickupEnd && now >= instant(live.pickupEnd)) return [];
+    }
+    const group = key==='lotteryStart' && when<=now ? 1 : when<now ? 0 : at.slice(0,10)===today ? 1 : 2;
+    return [{live,round,key,label,at,group}];
+  })).sort((a,b) => a.group-b.group || a.at.localeCompare(b.at));
+}
