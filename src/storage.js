@@ -1,4 +1,4 @@
-import {statuses,methods,nodes,pickupNodes,roundFields,upgrade} from './domain.js';
+import {statuses,methods,nodes,pickupNodes,roundFields,upgrade} from './domain.js?v=0dcde59-b1';
 const database = new Promise((resolve,reject) => {
   const open = indexedDB.open('oshi-ticket',1);
   open.onupgradeneeded = () => open.result.createObjectStore('data');

@@ -1,7 +1,7 @@
-import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js';
-import {read,write,encode,decode,dataURL,imageData} from './storage.js';
-import {locales,translator} from './i18n.js';
-import {parseAnnouncements,validDate} from './announcement.js';
+import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js?v=0dcde59-b1';
+import {read,write,encode,decode,dataURL,imageData} from './storage.js?v=0dcde59-b1';
+import {locales,translator} from './i18n.js?v=0dcde59-b1';
+import {parseAnnouncements,validDate} from './announcement.js?v=0dcde59-b1';
 const root = document.querySelector('#app');
 let lives = [], lang = localStorage.getItem('oshi-lang') || locales[0], page = 'today', view = '', current = '';
 let selected = jstDate(), month = selected.slice(0,7), mode = 'showDays', history = false;
