@@ -81,3 +81,15 @@ fieldset legend{padding:0 6px;color:var(--purple);font-weight:650;overflow-wrap:
 .copy-picker button{margin-top:8px}
 .copy-picker button:disabled{opacity:.55;cursor:default}
 #copy-result:not(:empty){display:block;margin-top:6px;font-size:.81rem;color:var(--purple)}
+
+.announcement{margin-block:16px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--lavender)}
+.announcement textarea{width:100%;margin-bottom:10px}
+.announcement-result{display:grid;gap:9px;margin:0;background:var(--paper);min-width:0;overflow-wrap:anywhere}
+.announcement-select{display:flex;align-items:center;gap:8px}
+.announcement-select input{width:auto;margin:0}
+.announcement #announcement-status:empty{display:none}
+
+.parse-note{display:block;color:var(--muted);margin-block:4px}
+.appearance-fields,.pasted-round{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px}
+
+.timetable-image img{width:100%;max-height:none;object-fit:contain}

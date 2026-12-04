@@ -1,6 +1,6 @@
 export const statuses = ['waiting','applied','won','lost','bought','paid','door'];
 export const methods = ['unspecified','lottery','firstCome'];
-export const nodes = ['sale','lotteryStart','deadline','result','payment'];
+export const nodes = ['sale','saleEnd','lotteryStart','deadline','result','payment'];
 export const pickupNodes = ['pickupStart','pickupEnd'];
 export const roundFields = ['platform','saleUrl','paymentUrl',...nodes];
 export const pending = status => status === 'waiting';
@@ -12,14 +12,21 @@ export const roundTemplate = () => ({
 export function upgrade(live) {
   if (Array.isArray(live.rounds)) return live;
   const {status,platform,saleUrl,paymentUrl,sale,deadline,result,payment,...show}=live;
-  return {...show,rounds:[{id:'default',name:'',method:'unspecified',paused:false,status,platform,saleUrl,paymentUrl,sale,deadline,result,payment,lotteryStart:''}],
+  return {...show,rounds:[{id:'default',name:'',method:'unspecified',paused:false,status,platform,saleUrl,paymentUrl,sale,deadline,result,payment,lotteryStart:'',saleEnd:''}],
     pickupStart:'',pickupEnd:'',pickupUrl:'',pickedUp:false,notGoing:false};
 }
 export const jstDate = (ms = Date.now()) => new Date(ms + 32400000).toISOString().slice(0,10);
 export const instant = value => value ? Date.parse(value + '+09:00') : NaN;
 export const dayAfter = date => new Date(Date.parse(date) + 86400000).toISOString().slice(0,10);
 export const archived = (live, now) => live.notGoing || now >= instant(live.end || dayAfter(live.date) + 'T00:00');
-export const byShow = (a,b) => (a.date + (a.time || '99:99')).localeCompare(b.date + (b.time || '99:99'));
+export const artistSlots = (l,artist='') => (l.appearances||[]).filter(a=>a.appearanceTime&&(!artist||a.artist===artist));
+export const byShow = (a,b,artist='') => {
+  const time=l=>artistSlots(l,artist).map(x=>{
+    const m=x.appearanceTime.match(/\b(\d{1,2}):([0-5]\d)/);
+    return m&&+m[1]<24?m[1].padStart(2,'0')+':'+m[2]:'';
+  }).filter(Boolean).sort()[0]||l.time||l.doors||'99:99';
+  return (a.date+time(a)).localeCompare(b.date+time(b));
+};
 export const matches = (live, artist, query = '') => (!artist || live.artists.includes(artist)) &&
   [live.name, live.venue, ...live.artists].some(s => s.toLowerCase().includes(query.trim().toLowerCase()));
 export function ticketDates(live) {
@@ -35,7 +42,8 @@ export function reminders(lives, now) {
     if (round) {
       if (round.paused) return [];
       const eligible = {
-        sale: pending(round.status),
+        sale: pending(round.status) && (!round.saleEnd || now<instant(round.saleEnd)),
+        saleEnd: pending(round.status),
         lotteryStart: pending(round.status) && (!round.deadline || now < instant(round.deadline)),
         deadline: pending(round.status),
         result: round.status === 'applied' && when <= now,

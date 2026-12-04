@@ -1,11 +1,12 @@
-import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,reminders,instant} from './domain.js';
+import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js';
 import {read,write,encode,decode,dataURL,imageData} from './storage.js';
 import {locales,translator} from './i18n.js';
+import {parseAnnouncements,validDate} from './announcement.js';
 const root = document.querySelector('#app');
 let lives = [], lang = localStorage.getItem('oshi-lang') || locales[0], page = 'today', view = '', current = '';
 let selected = jstDate(), month = selected.slice(0,7), mode = 'showDays', history = false;
 let currentRound = '';
-let filter = {calendar:'',list:''}, search = '', expanded = false, imageIndex = 0, backView = '', draftArtists = [], notice = '', busy = false;
+let filter = {calendar:'',list:''}, search = '', expanded = false, imageIndex = 0, backView = '', timetableBack = '', draftArtists = [], notice = '', busy = false;
 const t = key => translator(lang)(key);
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button = (label, action, cls = '', attrs = '') => `<button type="button" class="${cls}" data-act="${esc(action)}" ${attrs}>${esc(label)}</button>`;
@@ -29,17 +30,21 @@ const meta = (...strings) => `<small>${strings.filter(Boolean).map(esc).join(' �
 const empty = key => `<p class="empty">${t(key)}</p>`;
 const canShow = l => l.images.some(i=>i.kind==='ticket') || link(l.official,t('official'));
 const showButton = l => canShow(l) ? button(t('showTicket'),'ticket','mint',idAttr(l)) : '';
-const card = (l, where) => `<article class="card"><button class="record" data-act="detail" ${idAttr(l)}><strong>${esc(l.name)}</strong>${meta(where==='list'?dateShort(l.date):'', l.time, l.venue, where==='list'?l.artists.join(' / '):'')}</button>${where==='today'?showButton(l):where==='list'?`<span class="badge ${purchased(l)?'mint':''}">${t(l.notGoing?'notGoing':primaryStatus(l))}</span>`:''}</article>`;
+const cardTime = (l,where) => {
+  const slots=artistSlots(l,filter[where]||'');
+  return slots.length?slots.map(a=>a.artist+' '+a.appearanceTime).join(' / '):l.time?t('time')+' '+l.time:l.doors?t('doors')+' '+l.doors:'';
+};
+const card = (l, where) => `<article class="card"><button class="record" data-act="detail" ${idAttr(l)}><strong>${esc(l.name)}</strong>${meta(where==='list'?dateShort(l.date):'', cardTime(l,where), l.venue, where==='list'?l.artists.join(' / '):'')}</button>${where==='today'?showButton(l)+(l.images.some(i=>i.kind==='timetable')?button(t('timetable'),'timetable','soft',idAttr(l)):''):where==='list'?`<span class="badge ${purchased(l)?'mint':''}">${t(l.notGoing?'notGoing':primaryStatus(l))}</span>`:''}</article>`;
 const heading = (name, sub='') => `<h1>${esc(name)}</h1>${sub?meta(sub):''}`;
 const listCards = (items,where) => items.length ? items.map(l=>card(l,where)).join('') : empty('none');
-const actionMap = {lotteryStart:[['markApplied','applied']],sale:[['markBought','bought']],deadline:[['markApplied','applied']],payment:[['markPaid','paid']],result:[['markWon','won'],['markLost','lost']]};
+const actionMap = {lotteryStart:[['markApplied','applied']],sale:[['markBought','bought']],saleEnd:[['markBought','bought']],deadline:[['markApplied','applied']],payment:[['markPaid','paid']],result:[['markWon','won'],['markLost','lost']]};
 function task(r,top=false) {
   const {live,round,key,label}=r;
   const url = !round ? live.pickupUrl || live.official
     : key==='payment' ? round.paymentUrl || round.saleUrl : round.saleUrl || live.announcement;
   const linkLabel = !round?'goPickup':key==='payment'?'goPay':'open';
   const attrs = idAttr(live)+(round?' data-round="'+esc(round.id)+'"':'');
-  const actions = round ? actionMap[key].filter(()=>!(key==='lotteryStart' && label==='openingSoon') &&
+  const actions = round ? (actionMap[key]||[]).filter(()=>!(key==='lotteryStart' && label==='openingSoon') &&
     !(key==='deadline' && round.lotteryStart && label==='deadline' && instant(round.lotteryStart)>Date.now()))
     .map(([name,status])=>button(t(name),'status','soft',attrs+' data-status="'+status+'"')).join('')
     : button(t('markPicked'),'pickup','soft',attrs);
@@ -63,7 +68,7 @@ function today(now) {
 function calendar() {
   const first=new Date(month+'-01T00:00Z'), offset=(first.getUTCDay()+6)%7;
   const count=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
-  const items=lives.filter(l=>matches(l,filter.calendar)).sort(byShow);
+  const items=lives.filter(l=>matches(l,filter.calendar)).sort((a,b)=>byShow(a,b,filter.calendar));
   const entries = mode==='showDays'? items.map(l=>({l,date:l.date})) :
     items.flatMap(l=>ticketDates(l).map(({key:k,at,round})=>({l,k,round,date:at.slice(0,10),time:at.slice(11)}))).sort((a,b)=>a.time.localeCompare(b.time));
   const days=Array.from({length:count},(_,i)=>{
@@ -87,10 +92,11 @@ function myList(now) {
   <div class="seg">${button(t('active'),'active',!history?'chosen':'',`aria-pressed="${!history}"`)}${button(t('history'),'history',history?'chosen':'',`aria-pressed="${history}"`)}</div>
   ${artistFilter()}<section id="results">${results(now)}</section>`;
 }
-const results = now => listCards(lives.filter(l=>archived(l,now)===history&&matches(l,filter.list,search)).sort(history?(a,b)=>byShow(b,a):byShow),'list');
-const fields = ['name','date','announcement','time','end','venue','official',...pickupNodes,'pickupUrl','notes'];
+const results = now => listCards(lives.filter(l=>archived(l,now)===history&&matches(l,filter.list,search)).sort((a,b)=>history?byShow(b,a,filter.list):byShow(a,b,filter.list)),'list');
+const fields = ['name','date','announcement','time','doors','end','venue','price','admissionPerk','saleLinkText','salePeriodText','official',...pickupNodes,'pickupUrl','notes'];
 function field(k, val='', required=false, label=k) {
-  const type=k==='date'?'date':k==='time'?'time':[...nodes,...pickupNodes,'end'].includes(k)?'datetime-local':['announcement','saleUrl','paymentUrl','official','pickupUrl'].includes(k)?'url':'text';
+  const base=k.replace(/-\d+$/,'');
+  const type=base==='date'?'date':['time','doors'].includes(base)?'time':[...nodes,...pickupNodes,'end'].includes(base)?'datetime-local':['announcement','saleUrl','paymentUrl','official','pickupUrl'].includes(k)?'url':'text';
   return `<label>${t(label)}${required?' *':''}${k==='notes'?`<textarea name="notes" rows="4">${esc(val)}</textarea>`:`<input name="${k}" type="${type}" value="${esc(val)}" ${required?'required':''}>`}</label>`;
 }
 const methodSelect = method => `<label>${t('method')}<select name="method">${methods.map(k=>`<option value="${k}" ${k===method?'selected':''}>${t(k)}</option>`).join('')}</select></label>`;
@@ -120,18 +126,116 @@ function copyIntoForm() {
   if(live.venue) form.querySelector('details').open=true;
   document.querySelector('#copy-result').textContent=t('copiedLive');
 }
+const announcementPanel = () => `<section class="announcement">${button(t('pasteAnnouncement'),'toggle-announcement','soft','aria-expanded="false" aria-controls="announcement-panel"')}
+  <div id="announcement-panel" hidden><p class="muted">${t('pasteHint')}</p>
+  <label>${t('announcementText')}<textarea id="announcement-text" rows="5"></textarea></label>
+  ${button(t('previewShows'),'parse-announcement','soft')}
+  <p id="announcement-status" role="status"></p><div id="announcement-preview"></div></div></section>`;
+const appearanceFields = (parts,offset=0) => parts.map((a,j)=>{const i=j+offset;return `<div class="appearance-fields">${['artist','stage','appearanceTime','meetTime'].map(k=>field(k+'-'+i,a[k]||'',false,k)).join('')}</div>`;}).join('');
+const readAppearances = container => [...container.querySelectorAll('.appearance-fields')].map((group,i)=>
+  Object.fromEntries(['artist','stage','appearanceTime','meetTime'].map(k=>[k,group.querySelector('[name="'+k+'-'+i+'"]').value.trim()]))
+).filter(a=>a.artist);
+const pastedRoundFields = rounds => rounds.map((r,i)=>`<div class="pasted-round">${['roundName','sale','saleEnd'].map(k=>field(''+k+'-'+i,r[k==='roundName'?'name':k]||'',false,k)).join('')}</div>`).join('');
+const readPastedRounds = root => [...root.querySelectorAll('.pasted-round')].map((group,i)=>{
+  const get=k=>group.querySelector('[name="'+k+'-'+i+'"]').value.trim();
+  return {name:get('roundName'),sale:get('sale'),saleEnd:get('saleEnd')};
+});
+const validatePastedRounds = root => [...root.querySelectorAll('.pasted-round')].every((group,i)=>{
+  const a=group.querySelector('[name="sale-'+i+'"]'),b=group.querySelector('[name="saleEnd-'+i+'"]');
+  if(!a.value||!b.value||a.value<=b.value) return true;
+  b.setCustomValidity(t('orderError')); b.reportValidity(); return false;
+});
+const parsingHints = l => [!l.date?'checkDate':'',l.inferredDate?'inferredDate':'',l.inferredYear?'inferredYear':'',l.saleLinkText?'checkPartialLink':'',l.salePeriodText?'checkPeriod':'']
+  .filter(Boolean).map(k=>`<small class="parse-note">${t(k)}</small>`).join('');
+const importKeys = ['name','date','venue','doors','time','price','admissionPerk','announcement','saleUrl','sale','saleEnd','saleLinkText','salePeriodText'];
+const sameShow = (a,b) => ['name','date','time','venue'].every(k=>a[k]===b[k]);
+function previewAnnouncements() {
+  const rows=parseAnnouncements(root.querySelector('#announcement-text').value).map(l=>{
+    const [main,...extra]=l.saleRounds;
+    return main?{...l,sale:main.sale,saleEnd:main.saleEnd,roundName:main.name,extraRounds:extra}:
+      {...l,roundName:'',extraRounds:[]};
+  });
+  const status=root.querySelector('#announcement-status');
+  if(rows.length===1&&!lives.some(l=>sameShow(l,rows[0]))) {
+    const l=rows[0],form=root.querySelector('#live-form');
+    const slot=form.querySelector('#parsed-info');
+    slot.innerHTML=`<div class="parsed-hints">${parsingHints(l)}</div>${l.announcement?field('announcement',l.announcement):''}`;
+    form.querySelector('#appearances').innerHTML=appearanceFields(l.appearances);
+    form.querySelector('#pasted-rounds').innerHTML=pastedRoundFields(l.extraRounds);
+    for(const key of [...importKeys,'roundName']) {
+      const el=form.elements[key];
+      if(el) {el.value=l[key]||'';el.setCustomValidity('');}
+    }
+    draftArtists=[...new Set([...draftArtists,...l.appearances.map(a=>a.artist)])];
+    root.querySelector('#chips').innerHTML=chips();
+    root.querySelector('#announcement-preview').replaceChildren();
+    form.querySelector('details').open=true;
+    status.textContent=t('announcementFilled');
+    return;
+  }
+  status.textContent=rows.length?t('showsFound').replace('{n}',rows.length):t('noShowsFound');
+  root.querySelector('#announcement-preview').innerHTML=rows.length?`<form id="announcement-form" novalidate>
+    ${rows.map((l,i)=>{
+      const duplicate=lives.some(existing=>sameShow(existing,l))||rows.slice(0,i).some(existing=>sameShow(existing,l));
+      return `<fieldset class="announcement-result"><legend>${i+1}. ${esc(l.name)}</legend>
+      <label class="announcement-select"><input name="include" type="checkbox" ${duplicate?'':'checked'}> ${t('includeShow')}</label>
+      ${duplicate?`<small>${t('duplicateShow')}</small>`:''}
+      ${parsingHints(l)}
+      ${importKeys.map(k=>field(k,l[k])).join('')}
+      ${appearanceFields(l.appearances)}
+      ${l.roundName?field('roundName',l.roundName):''}${pastedRoundFields(l.extraRounds)}
+      </fieldset>`;
+    }).join('')}
+    <button class="primary wide" type="submit">${t('saveSelectedShows')}</button></form>`:'';
+}
+function saveAnnouncements(form) {
+  const chosen=[...form.querySelectorAll('.announcement-result')]
+    .filter(row=>row.querySelector('[name="include"]').checked);
+  const status=root.querySelector('#announcement-status');
+  if(!chosen.length) { status.textContent=t('noSelectedShows'); return; }
+  const additions=[];
+  for(const row of chosen) {
+    const data=Object.fromEntries([...row.querySelectorAll('input:not([type="checkbox"])')].map(el=>[el.name,el.value.trim()]));
+    const invalid=([...row.querySelectorAll('input')].find(el=>el.validity.badInput)?.name)||(!data.name?'name':!validDate(data.date)?'date':
+      data.doors&&data.time&&data.doors>data.time?'time':
+      data.sale&&data.saleEnd&&data.sale>data.saleEnd?'saleEnd':
+      ['announcement','saleUrl'].find(k=>data[k]&&!link(data[k],'')));
+    if(invalid) {
+      const el=row.querySelector('[name="'+invalid+'"]');
+      el.setCustomValidity(t(invalid==='time'?'doorsBeforeShow':invalid==='date'?'checkDate':invalid==='name'?'name':invalid==='saleEnd'?'orderError':'checkWebLink'));
+      el.reportValidity(); return;
+    }
+    if(!validatePastedRounds(row)) return;
+    const extra=readPastedRounds(row);
+    const show=Object.fromEntries(fields.map(key=>[key,data[key]||'']));
+    const appearances=readAppearances(row);
+    additions.push({...show,id:crypto.randomUUID(),appearances,
+      artists:[...new Set(appearances.map(a=>a.artist))],images:[],pickedUp:false,notGoing:false,
+      rounds:[{...roundTemplate(),name:data.roundName||'',saleUrl:data.saleUrl,sale:data.sale,saleEnd:data.saleEnd},
+        ...extra.map(r=>({...roundTemplate(),...r,saleUrl:data.saleUrl}))]});
+  }
+  run(async()=>{
+    await commit([...lives,...additions]);
+    if(additions.length===1) { current=additions[0].id; navigate('detail'); }
+    else { page='list'; current=''; history=additions.every(l=>archived(l,Date.now())); filter.list=''; search=''; navigate(''); }
+    notice=t('showsSaved').replace('{n}',additions.length);
+    render();
+  });
+}
 function form(l) {
   draftArtists=[...(l?.artists || [])];
   const f=k=>field(k,l?.[k]??(k==='date'?(page==='calendar'?selected:jstDate()):''),['name','date'].includes(k));
   const available = artistNames();
-  return heading(t(l?'edit':'add'),t('optional'))+`<form id="live-form">
+  return heading(t(l?'edit':'add'),t('optional'))+(l?'':announcementPanel())+`<form id="live-form">
   ${l?'':copyPicker()}
   ${f('name')}${f('date')}
   <label for="artist-input">${t('artists')}</label><div id="chips">${chips()}</div>
   <div class="inline"><input id="artist-input" placeholder="${t('artistHint')}" list="known-artists"><datalist id="known-artists">${available.map(a=>`<option value="${esc(a)}"></option>`).join('')}</datalist>${button(t('addArtist'),'artist-add','soft')}</div>
-  ${l?f('announcement'):''}
+  ${l?f('announcement'):''}<div id="parsed-info"></div>
   <details ${l?'open':''}><summary>${t('details')} · JST</summary>${fields.slice(3).map(f).join('')}
-  <fieldset><legend>${esc(roundName(l?.rounds[0]||{}))}</legend>${roundInputs(l?.rounds[0])}</fieldset></details>
+  <section><h2>${t('artistSchedule')}</h2><div id="appearances">${appearanceFields(l?.appearances||[])}</div>
+  ${button(t('addAppearance'),'add-appearance','soft')}</section>
+  <fieldset><legend>${esc(roundName(l?.rounds[0]||{}))}</legend>${roundInputs(l?.rounds[0])}</fieldset><div id="pasted-rounds"></div></details>
   <button class="primary wide" type="submit">${t('save')}</button></form>`;
 }
 const chips = () => draftArtists.map((a,i)=>button(a+' ×','artist-remove','soft',`data-index="${i}" aria-label="${esc(t('remove')+' '+a)}"`)).join('');
@@ -143,15 +247,26 @@ function roundForm(l) {
 }
 function detail(l) {
   if (!l) return '';
-  return heading(l.name)+meta(dateShort(l.date),l.time,l.venue)+
+  return heading(l.name)+meta(dateShort(l.date),l.time?t('time')+' '+l.time:'',l.venue)+
+  (l.doors?meta(t('doors')+' '+l.doors):'')+
   `<div class="chips">${l.artists.map(a=>`<span class="badge">${esc(a)}</span>`).join('')}</div>
-  <div class="actions">${showButton(l)}${link(l.official,t('official'))}${button(t('edit'),'edit','soft')}</div>
+  <div class="actions">${showButton(l)}${button(t('timetable'),'timetable','soft',idAttr(l))}${link(l.official,t('official'))}${button(t('edit'),'edit','soft')}</div>
   <section><div class="actions">${link(l.announcement,t('announcement'))}${link(l.pickupUrl,t('goPickup'))}
     ${purchased(l)||l.pickedUp?button(t(l.pickedUp?'undoPickup':'markPicked'),'pickup','soft',idAttr(l)):''}</div>
     ${l.pickedUp?meta(t('picked')):''}</section>
+  ${l.admissionPerk?`<section><h2>${t('admissionPerk')}</h2><p>${esc(l.admissionPerk)}</p></section>`:''}
+  ${l.price?`<section><h2>${t('price')}</h2><p>${esc(l.price)}</p></section>`:''}
+  ${l.appearances?.length?`<section><h2>${t('artistSchedule')}</h2>${l.appearances.map(a=>`<div class="round-card"><strong>${esc(a.artist)}</strong>
+    ${a.stage?meta(a.stage):''}
+    ${a.appearanceTime?meta(t('appearanceTime')+' '+a.appearanceTime):''}
+    ${a.meetTime?meta(t('meetTime')+' '+a.meetTime):''}</div>`).join('')}</section>`:''}
   <section><h2>${t('saleRounds')}</h2>
+    ${l.saleLinkText&&!l.rounds.some(r=>r.saleUrl)?meta(t('saleLinkText')+' · '+l.saleLinkText):''}
+    ${l.salePeriodText?meta(t('salePeriodText')+' · '+l.salePeriodText):''}
     ${l.rounds.map((r,i)=>`<div class="round-card"><h3>${esc(roundName(r))}</h3>
     ${meta(t(r.method),r.platform,r.paused?t('paused'):'')}
+    ${r.sale?meta(t('sale'),dateShort(r.sale.slice(0,10)),r.sale.slice(11),'JST'):''}
+    ${r.saleEnd?meta(t('saleEnd'),dateShort(r.saleEnd.slice(0,10)),r.saleEnd.slice(11),'JST'):''}
     ${i===0?statusSelect(r.status,true):`<span class="badge">${t(r.status)}</span>`}
     <div class="actions">${link(r.saleUrl,t('saleUrl'))}${link(r.paymentUrl,t('paymentUrl'))}
     ${button(t('editRound'),'edit-round','soft','data-round="'+esc(r.id)+'"')}
@@ -159,8 +274,8 @@ function detail(l) {
     <div class="actions">${button(t('addRound'),'add-round','soft')}
     ${purchased(l)&&l.rounds.some(r=>pending(r.status)&&!r.paused)?button(t('stopOther'),'stop-other','soft'):''}</div></section>
   <section><h2>${t('notes')}</h2><p class="notes">${esc(l.notes||'—')}</p></section>
-  <section><h2>${t('attachments')}</h2><div class="chips">${l.images.map((i,index)=>button(t(i.kind)+' '+(1+l.images.slice(0,index).filter(a=>a.kind===i.kind).length),'image','soft',`data-index="${index}" title="${esc(i.name)}"`)).join('')}</div>
-  <div class="upload"><label>${t('upload')}<select id="image-kind"><option value="ticket">${t('ticket')}</option><option value="photo">${t('photo')}</option></select></label><input type="file" id="images" accept="image/*" multiple aria-label="${t('upload')}"></div></section>
+  <section><h2>${t('attachments')}</h2><div class="chips">${l.images.map((i,index)=>i.kind==='timetable'?'':button(t(i.kind)+' '+(1+l.images.slice(0,index).filter(a=>a.kind===i.kind).length),'image','soft',`data-index="${index}" title="${esc(i.name)}"`)).join('')}</div>
+  <div class="upload"><label>${t('upload')}<select id="image-kind"><option value="ticket">${t('ticket')}</option><option value="timetable">${t('timetable')}</option><option value="photo">${t('photo')}</option></select></label><input type="file" id="images" accept="image/*" multiple aria-label="${t('upload')}"></div></section>
   <section class="actions">${button(t(l.notGoing?'resume':'notGoing'),'attendance','soft')}
   ${button(t('deleteLive'),'delete','danger')}</section>`;
 }
@@ -168,10 +283,22 @@ function viewer(l,onlyTickets) {
   if (!l) return '';
   const imgs = onlyTickets?l.images.filter(i=>i.kind==='ticket'):l.images;
   const img = imgs[imageIndex];
-  return heading(l.name)+meta(dateShort(l.date),l.time,l.venue)+
+  return heading(l.name)+meta(dateShort(l.date),l.time?t('time')+' '+l.time:'',l.venue)+
+  (l.doors?meta(t('doors')+' '+l.doors):'')+
   (img?`<figure><img src="${esc(img.src)}" alt="${esc(img.name)}"></figure>`:'')+
   (onlyTickets?`<div class="chips">${imgs.length>1?imgs.map((_,i)=>button(t('ticket')+' '+(i+1),'ticket-index',i===imageIndex?'chosen':'soft',`data-index="${i}" aria-pressed="${i===imageIndex}"`)).join(''):''}</div>
   <p class="notes">${esc(l.notes)}</p>${link(l.official,t('official'),'primary')}<p class="muted">${t('dynamic')}</p>`:`<div class="actions">${img?button(t('remove'),'remove-image','danger'):''}</div>`);
+}
+function timetableView(l) {
+  if(!l) return '';
+  const images=l.images.flatMap((img,index)=>img.kind==='timetable'?[{img,index}]:[]);
+  const selected=images.find(e=>e.index===imageIndex)||images[0];
+  return heading(t('timetable'),l.name)+
+    (selected?`<div class="chips">${images.map(({index},i)=>button(t('timetable')+' '+(i+1),'timetable-index',
+      selected.index===index?'chosen':'soft',`data-index="${index}" aria-pressed="${selected.index===index}"`)).join('')}</div>
+      <figure class="timetable-image"><img src="${esc(selected.img.src)}" alt="${esc(selected.img.name)}"></figure>
+      ${button(t('remove'),'remove-image','danger',`data-index="${selected.index}"`)}`:empty('noTimetable'))+
+    `<section class="upload"><label>${t('uploadTimetable')}<input id="timetable-images" type="file" accept="image/*" multiple></label></section>`;
 }
 function settings() {
   return heading(t('settings'),t('local'))+`<section><label>${t('language')}<select id="language">${locales.map((k,i)=>`<option value="${k}" ${lang===k?'selected':''}>${['简体中文','日本語','English'][i]}</option>`).join('')}</select></label></section>
@@ -179,9 +306,9 @@ function settings() {
 }
 function render() {
   const now=Date.now(), l=activeLive();
-  const screens={today,calendar,list:myList,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true),image:()=>viewer(l,false)};
+  const screens={today,calendar,list:myList,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true),timetable:()=>timetableView(l),image:()=>viewer(l,false)};
   document.documentElement.lang=lang;
-  root.innerHTML=`<div class="shell ${['ticket','image'].includes(view)?'viewer':''}">
+  root.innerHTML=`<div class="shell ${['ticket','image','timetable'].includes(view)?'viewer':''}">
   <header>${view?button('‹ '+t('back'),'back','text'):'<span class="wordmark">OSHI TICKET <i>推しチケ</i></span>'}
   <div class="header-end"><span class="jst">JST</span>${!view?button('⚙','settings','icon',`aria-label="${t('settings')}" title="${t('settings')}"`):''}</div></header>
   <main>${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
@@ -237,18 +364,35 @@ root.addEventListener('click',event=>{
     }); break;
     case 'remove-image': if(confirm(t('confirmImage'))) run(async()=>{
       const l=activeLive();
-      await update(l.id,{images:l.images.filter((_,i)=>i!==imageIndex)}); navigate('detail');
+      const removeAt=index===undefined?imageIndex:Number(index);
+      await update(l.id,{images:l.images.filter((_,i)=>i!==removeAt)}); navigate(view==='timetable'?'timetable':'detail');
     }); break;
     case 'back':
       if (view==='ticket') navigate(backView);
+      else if (view==='timetable') navigate(timetableBack);
       else if (view==='image'||view==='round'||(view==='form'&&current)) navigate('detail');
       else navigate('');
       break;
     case 'detail': current=id; navigate('detail'); break;
     case 'ticket': backView=view; current=id; imageIndex=0; navigate('ticket'); break;
+    case 'timetable': timetableBack=view; current=id; imageIndex=-1; navigate('timetable'); break;
+    case 'timetable-index': imageIndex=Number(index); render(); break;
     case 'image': imageIndex=Number(index); navigate('image'); break;
     case 'ticket-index': imageIndex=Number(index); render(); break;
+    case 'add-appearance': {
+      const list=root.querySelector('#appearances');
+      list.insertAdjacentHTML('beforeend',appearanceFields([{artist:'',stage:'',appearanceTime:'',meetTime:''}],list.children.length));
+      list.lastElementChild.querySelector('input').focus();
+      break;
+    }
     case 'copy-live': copyIntoForm(); break;
+    case 'toggle-announcement': {
+      const panel=root.querySelector('#announcement-panel');
+      panel.hidden=!panel.hidden;
+      b.setAttribute('aria-expanded',String(!panel.hidden));
+      break;
+    }
+    case 'parse-announcement': previewAnnouncements(); break;
     case 'artist-add': addArtist(); break;
     case 'artist-remove': draftArtists.splice(Number(index),1); document.querySelector('#chips').innerHTML=chips(); break;
     case 'prev': case 'following': {
@@ -269,6 +413,13 @@ root.addEventListener('click',event=>{
 });
 root.addEventListener('keydown',e=>{if(e.target.id==='artist-input'&&e.key==='Enter'){e.preventDefault();addArtist();}});
 root.addEventListener('input',e=>{
+  if(e.target.id==='announcement-text') {
+    root.querySelector('#announcement-preview').replaceChildren();
+    root.querySelector('#announcement-status').textContent='';
+  }
+  if(e.target.form?.id==='announcement-form') {
+    for(const el of e.target.closest('fieldset').elements) el.setCustomValidity?.('');
+  }
   if(e.target.id==='search'){search=e.target.value;document.querySelector('#results').innerHTML=results(Date.now());}
   if(e.target.form && ['live-form','round-form'].includes(e.target.form.id)) {
     for(const el of e.target.form.elements) el.setCustomValidity?.('');
@@ -283,10 +434,11 @@ function validPair(form,data,start,end,message='orderError') {
 }
 root.addEventListener('submit',e=>{
   const form=e.target, addingLive=form.id==='live-form';
+  if(form.id==='announcement-form') { e.preventDefault(); if(!busy) saveAnnouncements(form); return; }
   if(!addingLive&&form.id!=='round-form') return;
   e.preventDefault();
   const data=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()])), existing=activeLive();
-  if(!validPair(form,data,data.lotteryStart,'deadline')) return;
+  if(!validPair(form,data,data.lotteryStart,'deadline')||!validPair(form,data,data.sale,'saleEnd')) return;
   const oldRound=addingLive?existing?.rounds[0]:existing.rounds.find(r=>r.id===currentRound);
   const r={...(oldRound||roundTemplate()),name:data.roundName,method:data.method,status:data.status,
     ...Object.fromEntries(roundFields.map(k=>[k,data[k]]))};
@@ -298,14 +450,24 @@ root.addEventListener('submit',e=>{
     });
     return;
   }
+  if(!validatePastedRounds(form)) return;
   if(!data.name) { const input=form.elements.name; input.setCustomValidity(t('name')); input.reportValidity(); return; }
+  if(data.doors&&data.time&&data.doors>data.time) {
+    const el=form.elements.doors; el.closest('details').open=true;
+    el.setCustomValidity(t('doorsBeforeShow')); el.reportValidity(); return;
+  }
   if(!validPair(form,data,data.date+'T'+(data.time||'00:00'),'end','endError')||
     !validPair(form,data,data.pickupStart,'pickupEnd')) return;
   if(document.querySelector('#artist-input').value.trim()) addArtist();
   run(async()=>{
+    const appearances=readAppearances(form);
+    const originalNames=new Set((existing?.appearances||[]).map(a=>a.artist));
+    const currentNames=new Set(appearances.map(a=>a.artist));
+    const artists=[...new Set([...draftArtists.filter(a=>!originalNames.has(a)||currentNames.has(a)),...currentNames])];
     const l={pickedUp:false,notGoing:false,images:[],...existing,
       ...Object.fromEntries(fields.map(k=>[k,data[k]??''])),
-      id:existing?.id||crypto.randomUUID(),artists:[...draftArtists],rounds:[r,...(existing?.rounds.slice(1)||[])]};
+      id:existing?.id||crypto.randomUUID(),artists,appearances,rounds:[r,...(existing?.rounds.slice(1)||[]),
+        ...readPastedRounds(form).map(x=>({...roundTemplate(),...x,saleUrl:r.saleUrl}))]};
     if(existing) await update(existing.id,l); else await commit([...lives,l]);
     current=l.id; navigate('detail');
   });
@@ -316,13 +478,15 @@ root.addEventListener('change',e=>{
   if(el.id==='artist-filter'){filter[page]=el.value;render();}
   if(el.id==='language'){lang=el.value;localStorage.setItem('oshi-lang',lang);render();}
   if(el.id==='detail-status') run(async()=>{await changeRound(activeLive(),activeLive().rounds[0].id,{status:el.value});render();});
-  if(el.id==='images'&&el.files.length) run(async()=>{
-    const l=activeLive(), kind=document.querySelector('#image-kind').value;
+  if(['images','timetable-images'].includes(el.id)&&el.files.length) run(async()=>{
+    const l=activeLive(), kind=el.id==='timetable-images'?'timetable':document.querySelector('#image-kind').value;
     const images=await Promise.all([...el.files].map(async file=>{
       const src=await dataURL(file); if(!imageData.test(src)) throw Error('image');
       return {name:file.name,kind,src};
     }));
-    await update(l.id,{images:[...l.images,...images]}); render();
+    await update(l.id,{images:[...l.images,...images]});
+    if(view==='timetable') imageIndex=l.images.length;
+    render();
   });
   if(el.id==='import'&&el.files.length) run(async()=>{
     try {

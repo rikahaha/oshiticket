@@ -36,10 +36,13 @@ export function decode(text) {
       || typeof l.date !== 'string' || !date.test(l.date) || !Number.isFinite(Date.parse(l.date))
       || !Array.isArray(l.artists) || l.artists.some(a => typeof a !== 'string')
       || !['time','venue','announcement','official','notes','end'].every(k => typeof l[k] === 'string')
+      || (l.doors !== undefined && (typeof l.doors!=='string' || (l.doors&&!time.test(l.doors))))
       || (l.time && !time.test(l.time)) || (l.end && !dateTime(l.end))
-      || !Array.isArray(l.images) || l.images.some(i => !i || typeof i.name !== 'string' || !['ticket','photo'].includes(i.kind) || !imageData.test(i.src))) throw Error('record');
+      || ['price','admissionPerk','saleLinkText','salePeriodText'].some(k=>l[k]!==undefined&&typeof l[k]!=='string')
+      || (l.appearances!==undefined&&(!Array.isArray(l.appearances)||l.appearances.some(a=>!a||(a.stage!==undefined&&typeof a.stage!=='string')||['artist','appearanceTime','meetTime'].some(k=>typeof a[k]!=='string'))))
+      || !Array.isArray(l.images) || l.images.some(i => !i || typeof i.name !== 'string' || !['ticket','timetable','photo'].includes(i.kind) || !imageData.test(i.src))) throw Error('record');
     if (data.version===1) {
-      if (!statuses.includes(l.status) || !roundFields.filter(k=>k!=='lotteryStart').every(k=>typeof l[k]==='string')
+      if (!statuses.includes(l.status) || !roundFields.filter(k=>!['lotteryStart','saleEnd'].includes(k)).every(k=>typeof l[k]==='string')
         || nodes.some(k=>l[k]&&!dateTime(l[k]))) throw Error('legacy');
     } else {
       const roundIds = new Set();
@@ -49,7 +52,7 @@ export function decode(text) {
       for (const r of l.rounds) {
         if (!r || typeof r.id!=='string' || roundIds.has(r.id) || typeof r.name!=='string'
           || !methods.includes(r.method) || !statuses.includes(r.status) || typeof r.paused!=='boolean'
-          || roundFields.some(k=>typeof r[k]!=='string') || nodes.some(k=>r[k]&&!dateTime(r[k]))) throw Error('round');
+          || roundFields.some(k=>typeof r[k]!=='string' && !(k==='saleEnd'&&r[k]===undefined)) || nodes.some(k=>r[k]&&!dateTime(r[k]))) throw Error('round');
         roundIds.add(r.id);
       }
     }
