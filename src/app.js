@@ -1,13 +1,17 @@
-import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js?v=0dcde59-b1';
-import {read,write,encode,decode,dataURL,imageData} from './storage.js?v=0dcde59-b1';
-import {locales,translator} from './i18n.js?v=0dcde59-b1';
-import {parseAnnouncements,validDate} from './announcement.js?v=0dcde59-b1';
+import {memoryUI} from './memory-ui.js?v=3cab2f7';
+import {memoryLabel} from './memory-labels.js?v=3cab2f7';
+import {emptyMemories,dueAnniversaries} from './memories.js?v=3cab2f7';
+import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js?v=3cab2f7';
+import {read,write,encode,decodeBackup,dataURL,imageData,readMemories,writeMemories,restore} from './storage.js?v=3cab2f7';
+import {locales,translator} from './i18n.js?v=3cab2f7';
+import {parseAnnouncements,validDate} from './announcement.js?v=3cab2f7';
 const root = document.querySelector('#app');
 let lives = [], lang = localStorage.getItem('oshi-lang') || locales[0], page = 'today', view = '', current = '';
 let selected = jstDate(), month = selected.slice(0,7), mode = 'showDays', history = false;
 let currentRound = '';
 let filter = {calendar:'',list:''}, search = '', expanded = false, imageIndex = 0, backView = '', timetableBack = '', draftArtists = [], notice = '', busy = false;
-const t = key => translator(lang)(key);
+let memories=emptyMemories();
+const t = key => memoryLabel(key,lang) ?? translator(lang)(key);
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button = (label, action, cls = '', attrs = '') => `<button type="button" class="${cls}" data-act="${esc(action)}" ${attrs}>${esc(label)}</button>`;
 const link = (url,label,cls = 'soft') => {
@@ -55,6 +59,15 @@ function task(r,top=false) {
     ${round?meta(roundName(round),round.platform):''}
     <div class="actions">${link(url,t(linkLabel),'primary')}${actions}</div></article>`;
 }
+const memory = memoryUI({
+  root,t,esc,dateLabel,language:()=>lang,get:()=>memories,getLives:()=>lives,drawScreen:render,run,
+  save:async next=>{await writeMemories(next);memories=next;}
+});
+function anniversaryReminders(date) {
+  const due=dueAnniversaries(memories.anniversaries,date);
+  if(!due.length) return '';
+  return `<section><h2>${t('anniversaries')}</h2><div class="actions">${due.map(a=>button(a.name,'anniversary-today','soft',`data-id="${esc(a.id)}"`)).join('')}</div></section>`;
+}
 function today(now) {
   const date=jstDate(now), tasks=reminders(lives,now);
   const shows=lives.filter(l=>l.date===date&&!archived(l,now)).sort(byShow);
@@ -63,7 +76,7 @@ function today(now) {
     `<section>${tasks.length?task(tasks[0],true):empty('noTask')}
     ${extra.length?button((expanded?t('fewer'):t('more'))+' · '+extra.length,'expand','text'):''}</section>
     <section><h2>${t('next')}</h2>${(expanded?extra:extra.filter(r=>r.group===2)).map(r=>task(r)).join('') || empty('noTask')}</section>
-    <section><h2>${t('todayShows')}</h2>${listCards(shows,'today')}</section>`;
+    <section><h2>${t('todayShows')}</h2>${listCards(shows,'today')}</section>${anniversaryReminders(date)}`;
 }
 function calendar() {
   const first=new Date(month+'-01T00:00Z'), offset=(first.getUTCDay()+6)%7;
@@ -250,7 +263,7 @@ function detail(l) {
   return heading(l.name)+meta(dateShort(l.date),l.time?t('time')+' '+l.time:'',l.venue)+
   (l.doors?meta(t('doors')+' '+l.doors):'')+
   `<div class="chips">${l.artists.map(a=>`<span class="badge">${esc(a)}</span>`).join('')}</div>
-  <div class="actions">${showButton(l)}${button(t('timetable'),'timetable','soft',idAttr(l))}${link(l.official,t('official'))}${button(t('edit'),'edit','soft')}</div>
+  <div class="actions">${showButton(l)}${button(t('timetable'),'timetable','soft',idAttr(l))}${link(l.official,t('official'))}${button(t('edit'),'edit','soft')}${button(t('recordDay'),'record-day','soft')}${button(t('addAnniversary'),'live-anniversary','soft')}</div>
   <section><div class="actions">${link(l.announcement,t('announcement'))}${link(l.pickupUrl,t('goPickup'))}
     ${purchased(l)||l.pickedUp?button(t(l.pickedUp?'undoPickup':'markPicked'),'pickup','soft',idAttr(l)):''}</div>
     ${l.pickedUp?meta(t('picked')):''}</section>
@@ -306,13 +319,15 @@ function settings() {
 }
 function render() {
   const now=Date.now(), l=activeLive();
-  const screens={today,calendar,list:myList,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true),timetable:()=>timetableView(l),image:()=>viewer(l,false)};
+  const screens={today,calendar,list:myList,memories:memory.render,'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true),timetable:()=>timetableView(l),image:()=>viewer(l,false)};
   document.documentElement.lang=lang;
   root.innerHTML=`<div class="shell ${['ticket','image','timetable'].includes(view)?'viewer':''}">
   <header>${view?button('‹ '+t('back'),'back','text'):'<span class="wordmark">OSHI TICKET <i>推しチケ</i></span>'}
   <div class="header-end"><span class="jst">JST</span>${!view?button('⚙','settings','icon',`aria-label="${t('settings')}" title="${t('settings')}"`):''}</div></header>
   <main>${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
-  ${view?'':`<footer><div class="add-row">${button('＋ '+t('add'),'add','primary')}</div><nav>${['today','calendar','list'].map(k=>button(t(k),'nav',k===page?'chosen':'',`data-key="${k}" ${k===page?'aria-current="page"':''}`)).join('')}</nav></footer>`}</div>`;
+  ${view?'':`<footer><div class="add-row">${button('＋ '+t('add'),'add','primary')}</div><nav>${['today','calendar','list','memories'].map(k=>button(t(k),'nav',k===page?'chosen':'',`data-key="${k}" ${k===page?'aria-current="page"':''}`)).join('')}</nav></footer>`}</div>`;
+  memory.drawRecap();
+  memory.drawAnniversary();
 }
 function navigate(next) { view=next; notice=''; render(); window.scrollTo(0,0); }
 async function commit(next) { await write(next); lives=next; }
@@ -341,7 +356,10 @@ root.addEventListener('click',event=>{
   if (!b||busy) return;
   const {act,id,key,index,date,status,round}=b.dataset;
   switch(act) {
-    case 'nav': page=key; current=''; navigate(''); break;
+    case 'nav': page=key; current=''; if(key==='memories') memory.start(); navigate(''); break;
+    case 'live-anniversary': memory.startAnniversary(activeLive()); navigate('memory-live'); break;
+    case 'record-day': memory.start(activeLive()); navigate('memory-live'); break;
+    case 'anniversary-today': page='memories'; memory.start(); memory.openAnniversary(id); navigate(''); break;
     case 'settings': navigate('settings'); break;
     case 'add': current=''; navigate('form'); break;
     case 'edit': navigate('form'); break;
@@ -370,7 +388,7 @@ root.addEventListener('click',event=>{
     case 'back':
       if (view==='ticket') navigate(backView);
       else if (view==='timetable') navigate(timetableBack);
-      else if (view==='image'||view==='round'||(view==='form'&&current)) navigate('detail');
+      else if (view==='memory-live'||view==='image'||view==='round'||(view==='form'&&current)) navigate('detail');
       else navigate('');
       break;
     case 'detail': current=id; navigate('detail'); break;
@@ -405,7 +423,7 @@ root.addEventListener('click',event=>{
     case 'expand': expanded=!expanded; render(); break;
     case 'status': run(async()=>{await changeRound(lives.find(l=>l.id===id),round,{status}); render();}); break;
     case 'export': {
-      const url=URL.createObjectURL(new Blob([encode(lives)],{type:'application/json'}));
+      const url=URL.createObjectURL(new Blob([encode(lives,memories)],{type:'application/json'}));
       const a=document.createElement('a'); a.href=url; a.download='oshi-ticket-'+jstDate()+'.json'; a.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000); break;
     }
@@ -490,18 +508,22 @@ root.addEventListener('change',e=>{
   });
   if(el.id==='import'&&el.files.length) run(async()=>{
     try {
-      const next=decode(await el.files[0].text());
-      if(lives.length&&!confirm(t('replace'))) return;
-      await commit(next); filter={calendar:'',list:''}; notice=t('imported'); render();
+      const next=decodeBackup(await el.files[0].text());
+      if((lives.length||memories.photos.length||memories.anniversaries.length)&&!confirm(t('replace'))) return;
+      const nextMemories=next.includesMemories?next.memories:memories;
+      await restore(next.lives,nextMemories);
+      lives=next.lives;
+      memories=nextMemories; filter={calendar:'',list:''}; notice=t('imported'); render();
     } finally { el.value=''; }
   });
 });
-try { lives=await read(); } catch { notice=t('error'); }
+try { [lives,memories]=await Promise.all([read(),readMemories()]); } catch { notice=t('error'); }
 render();
 let last=Date.now();
 function tick() {
   const now=Date.now();
-  if (!view&&!busy && (jstDate(last)!==jstDate(now) ||
+  if(!busy&&jstDate(last)!==jstDate(now)&&(page==='memories'&&!view||view==='memory-live')) memory.refreshDate();
+  if (!view&&page!=='memories'&&!busy && (jstDate(last)!==jstDate(now) ||
     reminders(lives,last).map(r=>r.at+r.group+r.label).join()!==reminders(lives,now).map(r=>r.at+r.group+r.label).join() ||
     lives.some(l=>archived(l,last)!==archived(l,now)))) {
     const input=document.activeElement?.id==='search'?document.activeElement:null;

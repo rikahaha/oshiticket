@@ -1,4 +1,5 @@
-import {statuses,methods,nodes,pickupNodes,roundFields,upgrade} from './domain.js?v=0dcde59-b1';
+import {emptyMemories,validateMemories} from './memories.js?v=3cab2f7';
+import {statuses,methods,nodes,pickupNodes,roundFields,upgrade} from './domain.js?v=3cab2f7';
 const database = new Promise((resolve,reject) => {
   const open = indexedDB.open('oshi-ticket',1);
   open.onupgradeneeded = () => open.result.createObjectStore('data');
@@ -15,6 +16,12 @@ async function access(mode, action) {
   });
 }
 export const read = async () => ((await access('readonly', s => s.get('lives'))) ?? []).map(upgrade);
+export const readMemories = async () => (await access('readonly', s => s.get('memories'))) ?? emptyMemories();
+export const writeMemories = memories => access('readwrite', s => s.put(memories,'memories'));
+export const restore = (lives,memories) => access('readwrite',s=>{
+  s.put(memories,'memories');
+  return s.put(lives,'lives');
+});
 export const write = lives => access('readwrite', s => s.put(lives,'lives'));
 export const dataURL = file => new Promise((resolve,reject) => {
   const reader = new FileReader();
@@ -22,12 +29,15 @@ export const dataURL = file => new Promise((resolve,reject) => {
   reader.onerror = () => reject(reader.error);
   reader.readAsDataURL(file);
 });
-export const encode = lives => JSON.stringify({format:'oshi-ticket',version:2,lives});
+export const encode = (lives,memories) => JSON.stringify({format:'oshi-ticket',version:2,lives,...(memories?{memories}:{})});
 const date = /^\d{4}-\d{2}-\d{2}$/;
 const time = /^([01]\d|2[0-3]):[0-5]\d$/;
 const dateTime = s => typeof s === 'string' && date.test(s.slice(0,10)) && s[10] === 'T' && time.test(s.slice(11)) && Number.isFinite(Date.parse(s));
 export const imageData = /^data:image\/[\w.+-]+;base64,[a-z\d+/]+={0,2}$/i;
 export function decode(text) {
+  return decodeBackup(text).lives;
+}
+export function decodeBackup(text) {
   const data = JSON.parse(text);
   if (data?.format !== 'oshi-ticket' || ![1,2].includes(data.version) || !Array.isArray(data.lives)) throw Error('format');
   const ids = new Set();
@@ -58,5 +68,5 @@ export function decode(text) {
     }
     ids.add(l.id);
   }
-  return data.lives.map(l=>upgrade(l));
+  return {includesMemories:data.memories!==undefined,lives:data.lives.map(l=>upgrade(l)),memories:data.memories===undefined?emptyMemories():validateMemories(data.memories)};
 }
