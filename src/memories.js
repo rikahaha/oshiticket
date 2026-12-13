@@ -1,4 +1,5 @@
-import {validateColors} from './colors.js?v=calendar2';
+import {validTheme} from './paper.js?v=paper1';
+import {validateColors} from './colors.js?v=paper1';
 export const categories = ['cheki','concertPhoto','fanPhoto'];
 export const reminderOptions = ['none','sameDay','dayBefore'];
 export const emptyMemories = () => ({photos:[],anniversaries:[]});
@@ -22,6 +23,7 @@ export function validateMemories(data) {
       typeof a.photoId!=='string'||(a.photoId&&!photos.has(a.photoId))||
       (a.liveId!==undefined&&typeof a.liveId!=='string')||
       (a.share!==undefined&&(!a.share||typeof a.share.showDate!=='boolean'||typeof a.share.background!=='string'||
+        (a.share.theme!==undefined&&!validTheme(a.share.theme))||
         (a.share.mode!==undefined&&!['elapsed','countdown'].includes(a.share.mode))||
         (a.share.background&&!photos.has(a.share.background))))) throw Error('anniversary');
     anniversaries.add(a.id);

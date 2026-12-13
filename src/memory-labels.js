@@ -1,4 +1,7 @@
 const labels = {
+  cardColor:['卡片配色','カードの色','Card color'],
+  savedOshi:['我的推色','推しカラー','My oshi colors'],
+  photoTint:['选色会改变照片上的滤色，不影响原图。','写真に色を重ねます。元の写真は変わりません。','Tint the photo on this card only.'],
   oshi:['推色设置','推しカラー','Oshi colors'],
   defaultColor:['默认推色','基本色','Default color'],
   groupName:['团名或艺人名','グループ・アーティスト名','Group or artist name'],
@@ -49,7 +52,6 @@ const labels = {
   recapTitle:['标题','タイトル','Title'], recapBackground:['背景','背景','Background'], recapRatio:['图片比例','画像の比率','Image ratio'],
   lilac:['淡紫','ラベンダー','Lavender'], cream:['奶油','クリーム','Cream'], ink:['夜色','ナイト','Night'],
   portrait:['竖版 4:5','縦長 4:5','Portrait 4:5'], square:['方图 1:1','正方形 1:1','Square 1:1'],
-  recapDays:['天有照片','日分の写真','photo days'],
   celebrateDay:['纪念日标记','記念日マーク','Anniversary marker']
 
 };

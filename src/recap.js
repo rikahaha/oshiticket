@@ -1,9 +1,5 @@
-import {firstOf,shiftMonth} from './memories.js?v=calendar2';
-export const paperThemes={
-  lilac:{paper:'#e9e0f6',white:'#fbf7ff',line:'#ded3ec',ink:'#382653',secondary:'#645273'},
-  cream:{paper:'#f0e4d6',white:'#fffbf5',line:'#e4d5c4',ink:'#422f2b',secondary:'#715953'},
-  ink:{paper:'#20223b',white:'#2e314c',line:'#434564',ink:'#f9f1ff',secondary:'#c9c5df'}
-};
+import {firstOf,shiftMonth} from './memories.js?v=paper1';
+import {paperFor} from './paper.js?v=paper1';
 export function monthGrid(month) {
   const first=firstOf(month),offset=(first.getUTCDay()+6)%7;
   const count=(firstOf(shiftMonth(month,1))-first)/86400000;
@@ -14,7 +10,7 @@ export function recapLayout(month,ratio) {
   const {rows,days}=monthGrid(month);
   const width=1080,height=ratio==='square'?1080:1350;
   const padding=52,left=padding,top=292,gap=9;
-  const cellWidth=(width-padding*2-gap*6)/7,cellHeight=(height-top-94-gap*(rows-1))/rows;
+  const cellWidth=(width-padding*2-gap*6)/7,cellHeight=(height-top-padding-gap*(rows-1))/rows;
   const cell=(i)=>({x:left+(i%7)*(cellWidth+gap),y:top+Math.floor(i/7)*(cellHeight+gap),w:cellWidth,h:cellHeight});
   return {width,height,padding,top,days:days.map(d=>({...d,...cell(d.cell)})),rows,cell};
 }
@@ -28,11 +24,11 @@ function shorten(c,s,width) {
   while(chars.length&&c.measureText(chars.join('')+'…').width>width) chars.pop();
   return chars.join('')+'…';
 }
-export function paintRecap(canvas,layout,{theme,title,subtitle,weekdays,stamp,entries,showNotes,showCredit}) {
+export function paintRecap(canvas,layout,{theme,title,subtitle,weekdays,entries,showNotes,showCredit}) {
   canvas.width=layout.width;canvas.height=layout.height;
-  const c=canvas.getContext('2d'),p=paperThemes[theme]||paperThemes.lilac;
+  const c=canvas.getContext('2d'),p=paperFor(theme);
   const {width,height,padding,top,days,rows,cell}=layout;
-  c.fillStyle=p.paper;c.fillRect(0,0,width,height);
+  c.fillStyle=p.frame||p.paper;c.fillRect(0,0,width,height);
   c.fillStyle=p.white;roundRect(c,22,22,width-44,height-44,32);c.fill();
   c.textBaseline='middle';c.fillStyle=p.secondary;c.font='600 19px system-ui';
   c.fillText('OSHI TICKET   /   PHOTO DIARY',padding,78);
@@ -64,5 +60,4 @@ export function paintRecap(canvas,layout,{theme,title,subtitle,weekdays,stamp,en
     c.textAlign='left';c.fillStyle=entry?p.ink:p.secondary;c.font=entry?'700 19px system-ui':'17px system-ui';
     c.fillText(String(d.number),x+10,y+15);
   }
-  c.textAlign='left';c.fillStyle=p.secondary;c.font='600 20px system-ui';c.fillText(stamp,padding,height-58);
 }

@@ -190,3 +190,18 @@ nav {grid-template-columns:repeat(4,minmax(0,1fr))}
 .seg [data-act=mode]{padding-inline:8px;font-size:.9rem}
 .day-label{font-size:.94rem;margin:16px 0 6px}
 .mem-header .month-head{margin:0;flex-wrap:wrap;gap:4px}
+.paper-colors{margin:8px 0 12px}
+.paper-head,.paper-head label,.paper-artists,.paper-artists button{display:flex;align-items:center;gap:8px}
+.paper-head{justify-content:space-between;flex-wrap:wrap;font-size:.9rem}
+.paper-head label{margin:0;color:var(--purple);font-size:.82rem}
+.paper-head input{padding:2px;width:44px;height:38px;margin:0;cursor:pointer}
+.paper-head input.custom{outline:2px solid var(--purple)}
+.paper-swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(41px,1fr))}
+.paper-swatches button{display:grid;place-items:center;padding:0}
+.paper-colors button::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--chip);box-shadow:inset 0 0 0 1px #20133326}
+.paper-colors button[aria-pressed=true]::before{outline:2px solid var(--purple);outline-offset:3px}
+.paper-artists{overflow:auto;padding:4px 1px}
+.paper-artists button{font-size:.85rem;flex:none;background:white;border-color:var(--line)}
+.paper-artists button::before{width:16px;height:16px}
+.shell:has(#anniversary-canvas) .add-row{display:none}
+#tint-hint[hidden]{display:none}
