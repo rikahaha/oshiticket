@@ -1,4 +1,6 @@
 const words = {
+ checkArtist:['请核对艺人候选。','出演者候補をご確認ください。','Please verify the suggested artist.'],
+ allDays:['全部','すべて','All'],
  today:['今天','今日','Today'], calendar:['月历','カレンダー','Calendar'], list:['我的 Live','マイライブ','My Lives'],
  add:['新增 Live','ライブを追加','Add Live'], edit:['编辑 Live','ライブを編集','Edit Live'], save:['保存 Live','保存','Save Live'],
  back:['返回','戻る','Back'], name:['演出名称','公演名','Show name'], date:['演出日期','公演日','Show date'],
@@ -31,7 +33,7 @@ const words = {
   addAppearance:['添加艺人出场时段','出演時間を追加','Add artist time slot'],
   admissionPerk:['入場特典','入場特典','Admission bonus'],
   stage:['艺人出演会场','出演会場','Artist stage'],
-  inferredDate:['公告未写年份，已从演出名称补全。','公演名から年を補っています。','The show year was inferred from the title.'],
+  inferredDate:['演出年份为推测，请核对。','公演年は推定です。ご確認ください。','Please verify the inferred show year.'],
   timetable:['タイテ 时间表','タイムテーブル','Timetable'],
   noTimetable:['还没有上传タイテ。','タイムテーブル画像はまだありません。','No timetable images yet.'],
   uploadTimetable:['上传タイテ图片','タイムテーブル画像を追加','Upload timetable images'],

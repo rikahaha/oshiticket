@@ -1,13 +1,17 @@
-import {categories, reminderOptions, validMemoryDate, shiftMonth, firstOf, groupMemories, summaryDays, chooseCover, removeMemory, validateMemories,anniversaryOccurs,nextAnniversary,calendarDayDifference} from './memories.js?v=3cab2f7';
-import {jstDate} from './domain.js?v=3cab2f7';
-import {dataURL} from './storage.js?v=3cab2f7';
+import {colorsFor,marks} from './colors.js?v=calendar2';
+import {categories, reminderOptions, validMemoryDate, shiftMonth, groupMemories, summaryDays, chooseCover, removeMemory, validateMemories,anniversaryOccurs,nextAnniversary,calendarDayDifference} from './memories.js?v=calendar2';
+import {jstDate} from './domain.js?v=calendar2';
+import {monthGrid,recapLayout,paintRecap} from './recap.js?v=calendar2';
+import {dataURL} from './storage.js?v=calendar2';
 
 export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawScreen,run}) {
-  let month=jstDate().slice(0,7), day=jstDate(), artist='', screen='', seed, editing, photoMenu='';
+  let month=jstDate().slice(0,7), day=jstDate(), artist='', screen='', seed, editing;
   let excluded=new Set(), overrides=new Map(), showNotes=false, showCredit=false;
+  let activePhoto='',coverPicking=false,recapDate='',recapTitle='',recapTheme='lilac',recapRatio='portrait';
   let selectedAnniversary='', shareStyle=null, cardReturn='anniversaries';
-  let press, suppressClick=false, previewRequest=0;
+  let previewRequest=0;
   const btn=(key,action,value='',cls='soft')=>`<button type="button" class="${cls}" data-memory="${action}" data-value="${esc(value)}">${esc(t(key))}</button>`;
+  const accents=photo=>colorsFor(get().oshiColors,photo.artists,artist);
   const groups=()=>groupMemories(get().photos,month,artist);
   const photoBy=id=>get().photos.find(p=>p.id===id);
   const dateText=date=>dateLabel(date,{dateStyle:'long'});
@@ -35,13 +39,13 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     screen=live?'form':'';
     seed=live||null;
     editing=null;
-    photoMenu='';
+    coverPicking=false;
   }
   function openDay(date) {
     month=date.slice(0,7);
     day=date;
     screen='day';
-    photoMenu='';
+    coverPicking=false;
   }
   function openAnniversary(id) {
     const a=get().anniversaries.find(a=>a.id===id);
@@ -49,37 +53,47 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     if(p) openDay(p.date);
     else screen='anniversaries';
   }
+  const weekdays=()=>Array.from({length:7},(_,i)=>dateLabel('2026-12-'+(14+i),{weekday:'short'}));
   function calendar() {
-    const first=firstOf(month), offset=(first.getUTCDay()+6)%7;
-    const days=(Date.parse(shiftMonth(month,1)+'-01')-first.getTime())/86400000;
-    const map=new Map(groups().map(g=>[g.date,g]));
+    const {days}=monthGrid(month),map=new Map(groups().map(g=>[g.date,g]));
     const names=[...new Set(get().photos.flatMap(p=>p.artists))].sort((a,b)=>a.localeCompare(b,language()));
-    return `<h1>${t('memories')}</h1>
-      <div class="actions">${btn('addMemories','add')}${btn('anniversaries','anniversaries')}${btn('summary','summary')}</div>
-      ${select('memory-artist',['',...names],artist,'artists',x=>x||t('all'))}
+    return `<div class="mem-calendar">
+      <div class="mem-header"><div class="mem-eyebrow">OSHI TICKET / PHOTO DIARY</div>
+        <div class="month-head"><h1>${t('memories')}</h1><button type="button" data-act="oshi" class="soft">${t('oshi')}</button></div>
+        ${select('memory-artist',['',...names],artist,'artists',x=>x||t('all'))}
+      </div>
       <div class="month-head"><h2>${monthText()}</h2><div>${btn('prev','month','-1')} ${btn('following','month','1')}</div></div>
-      <div class="week">${Array.from({length:7},(_,i)=>`<span>${dateLabel('2026-12-'+(14+i),{weekday:'short'})}</span>`).join('')}</div>
-      <div class="grid memory-grid">${'<span></span>'.repeat(offset)}${Array.from({length:days},(_,i)=>{
-        const date=month+'-'+String(i+1).padStart(2,'0'), group=map.get(date), anniversary=anniversariesOn(date).length>0;
+      <div class="week">${weekdays().map(s=>`<span>${esc(s)}</span>`).join('')}</div>
+      <div class="grid memory-grid">${'<span></span>'.repeat(days[0].cell)}${days.map(({date,number})=>{
+        const group=map.get(date),anniversary=anniversariesOn(date).length>0;
         return `<button type="button" data-memory="day" data-value="${date}" aria-label="${esc(dateText(date)+(group?' · '+group.photos.length:'')+(anniversary?' · '+t('celebrateDay'):''))}">
-          ${group?picture(group.cover):''}<span>${i+1}</span>${group?.photos.length>1?`<b aria-label="${t('morePhotos')}">+${group.photos.length-1}</b>`:''}${anniversary?'<i class="anniversary-marker" aria-hidden="true"></i>':''}</button>`;
-      }).join('')}</div>${map.size?'':`<p class="empty">${t('noMonth')}</p>`}`;
+          ${group?picture(group.cover)+marks(group.photos.flatMap(accents)):''}<span>${number}</span>${group?.photos.length>1?`<b aria-label="${t('morePhotos')}">+${group.photos.length-1}</b>`:''}${anniversary?'<i class="anniversary-marker" aria-hidden="true"></i>':''}</button>`;
+      }).join('')}</div>
+      <div class="mem-calendar-actions">${btn('addMemories','add','','primary')}${btn('summary','summary')}${btn('anniversaries','anniversaries')}</div>
+      ${map.size?'':`<p class="empty">${t('noMonth')}</p>`}</div>`;
+  }
+  function photoPicker(photos,action,selected='') {
+    return `<div class="mem-thumbs">${photos.map((p,i)=>`<button type="button" data-memory="${action}" data-value="${esc(p.id)}"
+      aria-label="${esc(t(p.category)+' '+(i+1))}" ${selected===p.id?'aria-pressed="true"':''}>
+      ${picture(p)}<span>${esc(t(p.category))}</span>${selected===p.id?`<b>${t('savedCover')}</b>`:''}</button>`).join('')}</div>`;
   }
   function photoDay() {
-    const photos=groups().find(g=>g.date===day)?.photos||[];
-    return `<div class="actions">${back()}${btn('addMemories','add')}</div><h1>${dateText(day)}</h1>
+    const group=groups().find(g=>g.date===day), photos=group?.photos||[];
+    return `<div class="actions">${back()}</div><div class="mem-day-head"><h1>${dateText(day)}</h1>
+      ${photos.length>1?btn(coverPicking?'doneCover':'chooseDayCover','cover-mode'):''}</div>
       ${anniversariesOn(day).map(a=>btn('anniversaryCard','anniversary-details',a.id)+' <strong>'+esc(a.name)+'</strong>').join('')}
-      ${photos.map(p=>`<article class="memory-photo" data-photo-id="${esc(p.id)}">
-        ${picture(p,'memory-photo-image')}
-        <div><small>${esc([t(p.category),...p.artists].join(' · '))}${p.received?' · '+t('received')+' '+dateText(p.received):''}</small>
-        ${p.cover?`<small>${t('savedCover')}</small>`:''}
-        ${p.note?`<p class="notes">${esc(p.note)}</p>`:''}
-        ${p.credit?`<small>${t('credit')} · ${esc(p.credit)}</small>`:''}
-        <div class="actions">${btn(photoMenu===p.id?'closeActions':'memoryActions','photo-menu',p.id)}</div>
-        ${photoMenu===p.id?`<div class="actions">
-          ${btn('cover','cover',p.id)}${btn('editMemory','edit',p.id)}${btn('addAnniversary','new-anniversary',p.id)}${btn('remove','remove',p.id,'danger')}
-        </div>`:''}</div>
-      </article>`).join('')||`<p class="empty">${t('noMemories')}</p>`}`;
+      ${photos.length?photoPicker(photos,coverPicking?'cover':'open-photo',group.cover.id):`<p class="empty">${t('noMemories')}</p>`}
+      <div class="mem-calendar-actions">${btn('addMemories','add','','primary')}</div>`;
+  }
+  function photoDetail() {
+    const p=photoBy(activePhoto);
+    if(!p) return photoDay();
+    return `${back()}<h1>${dateText(p.date)}</h1><article class="memory-photo" data-photo-id="${esc(p.id)}">
+      ${picture(p,'memory-photo-image')}<div>
+      <small>${marks(accents(p))}${esc([t(p.category),...p.artists].join(' · '))}${p.received?' · '+t('received')+' '+dateText(p.received):''}</small>
+      ${p.note?`<p class="notes">${esc(p.note)}</p>`:''}${p.credit?`<small>${t('credit')} · ${esc(p.credit)}</small>`:''}
+      <div class="actions">${btn('cover','cover',p.id)}${btn('editMemory','edit',p.id)}${btn('addAnniversary','new-anniversary',p.id)}${btn('remove','remove',p.id,'danger')}</div>
+      </div></article>`;
   }
   function editorFields(p,index) {
     const suffix='-'+index;
@@ -88,6 +102,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       ${field('date'+suffix,'memoryDate',p.date,'date','required')}
       ${field('received'+suffix,'received',p.received,'date')}
       ${field('artists'+suffix,'memoryArtists',p.artists.join(', '))}
+      <div class="chips">${Object.keys(get().oshiColors||{}).filter(Boolean).map(name=>`<button type="button" class="soft" data-tag="${esc(name)}" data-index="${index}">${marks([get().oshiColors[name]])}${esc(name)}</button>`).join('')}</div>
       ${select('category'+suffix,categories,p.category,'memoryCategory')}
       <label>${t('notes')}<textarea name="note${suffix}" rows="2">${esc(p.note)}</textarea></label>
       ${field('credit'+suffix,'credit',p.credit)}
@@ -163,18 +178,31 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       ${btn('saveCardStyle','save-card-style')}${btn('screenshotCard','screenshot')}</div>`}`;
   }
   function recap() {
-    return `<output id="memory-error" role="status"></output>${back()}<h1>${t('summary')}</h1>
-      <label class="memory-check"><input type="checkbox" name="memory-notes" ${showNotes?'checked':''}> ${t('showNotes')}</label>
-      <label class="memory-check"><input type="checkbox" name="memory-credit" ${showCredit?'checked':''}> ${t('showCredit')}</label>
-      <details><summary>${monthText()}</summary>${groups().map(g=>`<div class="round-card">
-        <label class="memory-check"><input type="checkbox" name="memory-include" value="${g.date}" ${excluded.has(g.date)?'':'checked'}> ${t('includeDay')} · ${dateText(g.date)}</label>
-        ${g.photos.length>1?`<label>${t('summaryCover')}<select name="memory-summary-cover" data-date="${g.date}">${g.photos.map((p,i)=>`<option value="${esc(p.id)}" ${(overrides.get(g.date)||g.cover.id)===p.id?'selected':''}>${i+1} · ${t(p.category)} ${esc(p.artists.join(' / '))}</option>`).join('')}</select></label>`:''}</div>`).join('')}</details>
-      <canvas id="memory-canvas" hidden aria-label="${t('summary')}"></canvas>
+    const g=groups().find(g=>g.date===recapDate);
+    const layout=recapLayout(month,recapRatio), dates=new Set(groups().map(g=>g.date));
+    const taps=layout.days.filter(d=>dates.has(d.date)).map(d=>`<button type="button"
+      data-memory="recap-day" data-value="${d.date}" aria-label="${esc(dateText(d.date)+' · '+t(excluded.has(d.date)?'showDay':'recapDay'))}"
+      class="${excluded.has(d.date)?'recap-hidden':''}" ${recapDate===d.date?'aria-current="true"':''}
+      style="left:${d.x/layout.width*100}%;top:${d.y/layout.height*100}%;width:${d.w/layout.width*100}%;height:${d.h/layout.height*100}%"></button>`).join('');
+    return `<div class="recap-head">${back()}<h1>${t('summary')}</h1></div>
+      <output id="memory-error" role="status"></output>
+      <div class="recap-sheet"><canvas id="memory-canvas" width="${layout.width}" height="${layout.height}" aria-label="${t('summary')}"></canvas><div class="recap-taps">${taps}</div></div>
+      <small class="recap-hint">${t('recapHint')}</small>
+      ${g?`<section id="recap-day-editor" class="recap-editor"><div class="mem-day-head"><h2>${dateText(g.date)}</h2>
+        ${btn(excluded.has(g.date)?'showDay':'hideDay','recap-toggle',g.date)}</div>
+        ${photoPicker(g.photos,'recap-cover',overrides.get(g.date)||g.cover.id)}
+        <div class="actions">${btn('doneCover','recap-done')}</div></section>`:''}
+      <section class="recap-controls">
+      ${field('recap-title','recapTitle',recapTitle,'text','maxlength="42"')}
+      <div class="recap-options">${select('recap-theme',['lilac','cream','ink'],recapTheme,'recapBackground')}
+      ${select('recap-ratio',['portrait','square'],recapRatio,'recapRatio')}</div>
+      <div class="recap-switches"><label class="memory-check"><input type="checkbox" name="memory-notes" ${showNotes?'checked':''}> ${t('showNotes')}</label>
+      <label class="memory-check"><input type="checkbox" name="memory-credit" ${showCredit?'checked':''}> ${t('showCredit')}</label></div>
       <p id="memory-summary-empty" hidden>${t('summaryEmpty')}</p>
-      <button type="button" data-memory="png" class="primary" disabled>${t('savePng')}</button>`;
+      <button type="button" data-memory="png" class="primary" disabled>${t('savePng')}</button></section>`;
   }
   function render() {
-    return `<div class="memory-panel ${screen==='anniversary-screenshot'?'memory-screenshot':''}">${({day:photoDay,form:photoForm,anniversaries:anniversaryList,anniversary:anniversaryForm,'anniversary-details':anniversaryDetails,'anniversary-share':shareCard,'anniversary-screenshot':shareCard,recap}[screen]||calendar)()}</div>`;
+    return `<div class="memory-panel ${screen==='anniversary-screenshot'?'memory-screenshot':''}">${({day:photoDay,photo:photoDetail,form:photoForm,anniversaries:anniversaryList,anniversary:anniversaryForm,'anniversary-details':anniversaryDetails,'anniversary-share':shareCard,'anniversary-screenshot':shareCard,recap}[screen]||calendar)()}</div>`;
   }
   async function imageFrom(src) {
     const image=new Image();
@@ -182,42 +210,25 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     await image.decode();
     return image;
   }
-  function fit(ctx,text,width) {
-    if(ctx.measureText(text).width<=width) return text;
-    const chars=[...text];
-    while(chars.length&&ctx.measureText(chars.join('')+'…').width>width) chars.pop();
-    return chars.join('')+'…';
-  }
+  const decodedRecapImages=new Map();
   async function drawRecap() {
     const canvas=root.querySelector('#memory-canvas');
     if(!canvas) return;
-    const request=++previewRequest, items=summaryDays(groups(),excluded,overrides);
+    const request=++previewRequest,items=summaryDays(groups(),excluded,overrides);
     const exportButton=root.querySelector('[data-memory=png]');
     exportButton.disabled=true;
-    canvas.hidden=true;
     root.querySelector('#memory-summary-empty').hidden=!!items.length;
-    if(!items.length) return;
     try {
-      const images=await Promise.all(items.map(i=>imageFrom(i.photo.src)));
+      const entries=new Map(await Promise.all(items.map(async item=>{
+        const src=item.photo.src;
+        if(!decodedRecapImages.has(src)) decodedRecapImages.set(src,imageFrom(src).catch(err=>{decodedRecapImages.delete(src);throw err;}));
+        return [item.date,{...item,colors:accents(item.photo),image:await decodedRecapImages.get(src)}];
+      })));
       if(request!==previewRequest||!canvas.isConnected) return;
-      const size=260, margin=24, stride=size+margin, height=size+110, cols=Math.min(3,items.length);
-      canvas.width=margin+cols*stride;
-      canvas.height=125+Math.ceil(items.length/cols)*height;
-      const c=canvas.getContext('2d');
-      c.fillStyle='#f5effb'; c.fillRect(0,0,canvas.width,canvas.height);
-      c.fillStyle='#332448'; c.font='bold 32px system-ui'; c.fillText(fit(c,t('summary'),canvas.width-48),24,48);
-      c.font='20px system-ui'; c.fillText(fit(c,[monthText(),artist].filter(Boolean).join(' · '),canvas.width-48),24,78);
-      for(const [i,item] of items.entries()) {
-        const x=margin+(i%cols)*stride,y=100+Math.floor(i/cols)*height,image=images[i];
-        const side=Math.min(image.naturalWidth,image.naturalHeight);
-        c.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,x,y,size,size);
-        c.font='bold 17px system-ui'; c.fillText(dateLabel(item.date,{month:'short',day:'numeric'}),x,y+size+24);
-        c.font='15px system-ui';
-        if(showNotes) c.fillText(fit(c,item.photo.note.replace(/\s+/g,' '),size),x,y+size+46);
-        if(showCredit) c.fillText(fit(c,item.photo.credit.replace(/\s+/g,' '),size),x,y+size+67);
-      }
-      canvas.hidden=false;
-      exportButton.disabled=false;
+      paintRecap(canvas,recapLayout(month,recapRatio),{entries,title:recapTitle.trim()||t('summary'),theme:recapTheme,
+        subtitle:[monthText(),artist].filter(Boolean).join('  /  '),weekdays:weekdays(),stamp:month+'   /   '+items.length+' '+t('recapDays'),showNotes,showCredit});
+      exportButton.disabled=!items.length;
+      root.querySelector('#memory-error').textContent='';
     } catch {
       if(request===previewRequest&&canvas.isConnected) root.querySelector('#memory-error').textContent=t('memoryImageError');
     }
@@ -298,11 +309,8 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       drawAnniversary();
     }
     if(input.name==='memory-artist') {artist=input.value; repaint();}
-    if(input.name==='memory-include') {
-      input.checked?excluded.delete(input.value):excluded.add(input.value);
-      drawRecap();
-    }
-    if(input.name==='memory-summary-cover') {overrides.set(input.dataset.date,input.value); drawRecap();}
+    if(input.name==='recap-theme') {recapTheme=input.value;drawRecap();}
+    if(input.name==='recap-ratio') {recapRatio=input.value;repaint();}
     if(input.name==='memory-notes') {showNotes=input.checked;drawRecap();}
     if(input.name==='memory-credit') {showCredit=input.checked;drawRecap();}
     if(input.id!=='memory-files') return;
@@ -314,7 +322,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     try {
       const photos=await Promise.all(files.map(async file=>{
         const src=await dataURL(file);
-        const p={id:crypto.randomUUID(),src,date:day,received:'',category:'concertPhoto',artists:seed?.artists||[],cover:false,
+        const p={id:crypto.randomUUID(),src,date:day,received:'',category:'concertPhoto',artists:artist?[artist]:(seed?.artists||[]),cover:false,
           note:'',credit:'',liveId:seed?.id||''};
         validateMemories({photos:[p],anniversaries:[]});
         await imageFrom(src);
@@ -334,6 +342,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   }
   root.addEventListener('input',e=>{
     const input=e.target;
+    if(input.name==='recap-title') {recapTitle=input.value;drawRecap();return;}
     if(input.form?.dataset.memoryForm!=='anniversary') return;
     if(input.name==='date') updateCount(input.form);
     if(input.name==='live-search') {
@@ -364,26 +373,33 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
         let nextPhotos=[...data.photos.filter(p=>!photos.some(x=>x.id===p.id)),...photos];
         if(editing?.cover&&editing.date!==photos[0].date) nextPhotos=chooseCover(nextPhotos,editing.id);
         await save(validateMemories({...data,photos:nextPhotos}));
+        if(artist && !photos[0].artists.includes(artist)) artist='';
         openDay(photos[0].date);
       }
       repaint();
     });
   });
   root.addEventListener('click',e=>{
+    const tag=e.target.closest('[data-tag]');
+    if(tag) {
+      tag.form.elements['artists-'+tag.dataset.index].value=tag.dataset.tag;
+      return;
+    }
     const b=e.target.closest('[data-memory]');
     if(!b) return;
     const {memory,value}=b.dataset;
     switch(memory) {
       case 'back':
-        screen=({form:seed?'':'day',anniversary:'anniversaries','anniversary-details':cardReturn,'anniversary-share':'anniversary-details','anniversary-screenshot':'anniversary-share',day:'',recap:'',anniversaries:''})[screen]||'';
+        screen=({form:seed?'':editing&&activePhoto===editing.id?'photo':'day',anniversary:'anniversaries','anniversary-details':cardReturn,'anniversary-share':'anniversary-details','anniversary-screenshot':'anniversary-share',day:'',photo:'day',recap:'',anniversaries:''})[screen]||'';
         seed=null; break;
-      case 'add': if(screen!=='day') day=month===jstDate().slice(0,7)?jstDate():month+'-01'; seed=null;editing=null;screen='form';break;
+      case 'add': if(screen!=='day'&&screen!=='photo') day=month===jstDate().slice(0,7)?jstDate():month+'-01'; seed=null;editing=null;screen='form';break;
       case 'day': openDay(value);break;
+      case 'open-photo': activePhoto=value;screen='photo';break;
+      case 'cover-mode': coverPicking=!coverPicking;break;
       case 'month': month=shiftMonth(month,Number(value));break;
-      case 'photo-menu': photoMenu=photoMenu===value?'':value;break;
       case 'edit': editing=photoBy(value);seed=null;screen='form';break;
-      case 'cover': run(async()=>{await save({...get(),photos:chooseCover(get().photos,value)});repaint();});return;
-      case 'remove': if(confirm(t('confirmImage'))) run(async()=>{await save(removeMemory(get(),value));repaint();});return;
+      case 'cover': run(async()=>{await save({...get(),photos:chooseCover(get().photos,value)});coverPicking=false;if(screen==='photo') screen='day';repaint();});return;
+      case 'remove': if(confirm(t('confirmImage'))) run(async()=>{await save(removeMemory(get(),value));screen='day';repaint();});return;
       case 'anniversaries': screen='anniversaries';break;
       case 'linked': { const p=photoBy(value); if(p){artist='';openDay(p.date);} break; }
       case 'anniversary-details': openDetails(value);break;
@@ -410,7 +426,18 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       case 'new-anniversary': editing={photoId:value,name:'',date:photoBy(value)?.date||jstDate(),yearly:true,reminder:'none'};screen='anniversary';break;
       case 'edit-anniversary': editing=get().anniversaries.find(a=>a.id===value);screen='anniversary';break;
       case 'remove-anniversary': if(confirm(t('removeAnniversary'))) run(async()=>{await save({...get(),anniversaries:get().anniversaries.filter(a=>a.id!==value)});repaint();});return;
-      case 'summary': excluded=new Set();overrides=new Map();showNotes=showCredit=false;screen='recap';break;
+      case 'summary': excluded=new Set();overrides=new Map();decodedRecapImages.clear();showNotes=showCredit=false;
+        recapDate='';recapTitle=t('summary');recapTheme='lilac';recapRatio='portrait';screen='recap';break;
+      case 'recap-day': {
+        recapDate=value;repaint();
+        const editor=root.querySelector('#recap-day-editor');
+        editor?.scrollIntoView({block:'nearest'});
+        editor?.querySelector('button')?.focus({preventScroll:true});
+        return;
+      }
+      case 'recap-toggle': excluded.has(value)?excluded.delete(value):excluded.add(value);break;
+      case 'recap-cover': overrides.set(recapDate,value);excluded.delete(recapDate);break;
+      case 'recap-done': recapDate='';break;
       case 'png': {
         const canvas=root.querySelector('#memory-canvas');
         const filename='oshi-ticket-'+month+'.png';
@@ -421,30 +448,6 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     }
     repaint();
   });
-  function cancelPress() {
-    if(press) clearTimeout(press.timer);
-    press=null;
-  }
-  root.addEventListener('pointerdown',e=>{
-    const card=e.target.closest('.memory-photo');
-    if(!e.isPrimary||e.pointerType==='mouse'||!card||e.target.closest('button,img')) return;
-    cancelPress();
-    press={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
-      photoMenu=card.dataset.photoId;
-      suppressClick=true;
-      repaint();
-      setTimeout(()=>{suppressClick=false;},700);
-    },550)};
-  });
-  root.addEventListener('pointermove',e=>{
-    if(press?.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10) cancelPress();
-  });
-  window.addEventListener('pointerup',cancelPress);
-  window.addEventListener('pointercancel',cancelPress);
-  window.addEventListener('scroll',cancelPress,true);
-  root.addEventListener('click',e=>{
-    if(suppressClick&&e.target.closest('.memory-panel')) {e.stopImmediatePropagation();e.preventDefault();suppressClick=false;}
-  },true);
   function startAnniversary(live) {
     start();
     editing={photoId:'',liveId:live.id,name:'',date:live.date,yearly:true,reminder:'none'};

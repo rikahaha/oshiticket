@@ -1,5 +1,5 @@
-import {emptyMemories,validateMemories} from './memories.js?v=3cab2f7';
-import {statuses,methods,nodes,pickupNodes,roundFields,upgrade} from './domain.js?v=3cab2f7';
+import {emptyMemories,validateMemories} from './memories.js?v=calendar2';
+import {statuses,methods,nodes,pickupNodes,roundFields,upgrade} from './domain.js?v=calendar2';
 const database = new Promise((resolve,reject) => {
   const open = indexedDB.open('oshi-ticket',1);
   open.onupgradeneeded = () => open.result.createObjectStore('data');

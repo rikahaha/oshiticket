@@ -1,3 +1,9 @@
+import names from './names.js?v=calendar2';
+import {jstDate} from './domain.js?v=calendar2';
+function known(kind,text) {
+  const key=text.normalize('NFKC').toLowerCase().replace(/\s/g,'');
+  return Object.hasOwn(names[kind],key)?names[kind][key]:'';
+}
 const normalize = s => s.normalize('NFKC');
 const pad = n => String(n).padStart(2,'0');
 export function validDate(value) {
@@ -6,7 +12,19 @@ export function validDate(value) {
   return Number.isFinite(+parsed) && parsed.toISOString().slice(0,10)===value;
 }
 const dateLine = /^(?:(?:日程|日時|開催日|日期|DATE)\s*:?\s*)?(\d{4})(?:年(\d{1,2})月(\d{1,2})日|[-/.](\d{1,2})[-/.](\d{1,2}))(?:\s*\([^)]{1,12}\))?\s*$/i;
-const shortDateLine = /^(?:(?:日程|日時|開催日|日期|DATE)\s*:?\s*)?(\d{1,2})月(\d{1,2})日(?:\s*\(([^)]{1,12})\))?$/i;
+const shortDateLine = /^(?:(?:日程|日時|開催日|日期|DATE)\s*:?\s*)?(\d{1,2})[月./](\d{1,2})日?\s*(?:\([^)]{1,12}\)|mon|tue|wed|thu|fri|sat|sun)?$/i;
+function prepare(text) {
+  const lines=text.split(/\r\n?|\n/).map(s=>s.trim()).filter(Boolean);
+  const result=[];
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    if(result.length>=3 && /^(?:\d{4}[./年])?\d{1,2}[./月]\d/.test(normalize(line)) &&
+       /^(?:@|＠|会場|場所|📍|VENUE)/i.test(lines[i+2]) &&
+       result.slice(-3).every((s,k)=>s===lines[i+k])) result.splice(-3);
+    result.push(line);
+  }
+  return result;
+}
 const venueLine = /^(?:場所|会場|场地|VENUE)\s*:\s*/i;
 const titleLine = /^(?:公演名|イベント名|演出名称|TITLE)\s*:\s*/i;
 const wrappedTitle = /^(?:『([^』]+)』|「([^」]+)」|【([^】]+)】)$/;
@@ -16,13 +34,13 @@ const marker = /(開場|開演|入場|开场|开演|\bOPEN\b|\bSTART\b)\s*:?\s*(
 const priceLine = /^(?:値段|料金|価格|票价|PRICE)\s*:\s*/i;
 const salesLine = /^(?:販売期間|售票期间|SALE PERIOD)\s*:\s*(.*)$/i;
 const artistLine = /^(.{1,70}?)\s*(?:出演時間|出番)\s*[:：]?\s*$/;
-const perkLine = /^(?:入場特典|入场特典|来場特典|指名特典|特典)\s*[:：]\s*/;
+const perkLine = /^(?:お目当て|入場特典|入场特典|来場特典|指名特典|特典)\s*[:：]\s*/;
 const salesRoundLine = /^((?:一般販売|先着販売|販売期間|先行販売|抽選受付|チケット販売|[A-Za-z0-9 -]+先行)(?:\([^)]{1,80}\))?)\s*:\s*(.*)$/i;
 const appearanceLine = /^(LIVE|特典会)\s*[:：]\s*(.+)$/i;
 const bareLink = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}\/\S+$/i;
 function parsePeriod(value, showDate) {
-  const dates=[...value.matchAll(/(?:(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})|(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日)\s*(?:\([^)]{1,12}\)\s*)?(\d{1,2}):(\d{2})/g)];
-  if(dates.length!==2) return null;
+  const dates=[...value.matchAll(/(?:(?:(\d{4})[-/.])?(\d{1,2})[-/.](\d{1,2})|(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日)\s*(?:\([^)]{1,12}\)\s*)?(\d{1,2}):(\d{2})/g)];
+  if(!dates.length || dates.length>2 || (dates.length===1 && /(?:締切|終了|まで|期限)/.test(value))) return null;
   let inferred=false;
   const parts=dates.map(([,iy,im,id,jy,jm,jd,h,min])=>{
     let year=iy??jy; const m=im??jm,d=id??jd;
@@ -35,26 +53,53 @@ function parsePeriod(value, showDate) {
     return validDate(day)&&+h<24&&+min<60?day+'T'+pad(h)+':'+min:'';
   });
   if(!parts.every(Boolean)||parts[0]>parts[1]) return null;
-  return {sale:parts[0],saleEnd:parts[1],inferredYear:inferred};
+  return {sale:parts[0],saleEnd:parts[1]||'',inferredYear:inferred};
 }
-export function parseAnnouncements(text) {
+export function parseAnnouncements(text, today=jstDate()) {
   const shows=[];
+  let moreDays=[];
+  function infer(md) {
+    const year=+today.slice(0,4)+Number(+today.slice(5,7)-Number(md.slice(0,2))>6);
+    const day=year+'-'+md;
+    return validDate(day)?day:'';
+  }
   let date='', monthDay='', item=null, shared=null, split=false, prefixVenue='', artist=null;
-  const flush=()=>{if(item?.name) shows.push(item); item=null; artist=null;};
+  const flush=()=>{
+    if(item?.name) {
+      if(!item.appearances.length && item.suggestion)
+        item.appearances.push({artist:item.suggestion,appearanceTime:'',meetTime:''});
+      if(item.appearances.length===1 && item.slots) Object.assign(item.appearances[0],item.slots);
+      shows.push(item);
+      for(const day of moreDays) if(day && day!==item.date) shows.push({...item,date:day});
+    }
+    item=null; artist=null;
+  };
   const start=name=>{
     const year=name.match(/(?:^|[^\d])(20\d{2})(?!\d)/)?.[1];
-    const inferred=year&&monthDay?year+'-'+monthDay:'';
+    const inferred=monthDay?(year?year+'-'+monthDay:infer(monthDay)):'';
     const inferredDate=Boolean(!date&&inferred&&validDate(inferred));
     const showDate=date||(inferredDate?inferred:'');
     return {name,date:showDate,venue:prefixVenue,doors:'',time:'',announcement:'',saleUrl:'',price:'',admissionPerk:'',
       sale:'',saleEnd:'',saleLinkText:'',appearances:[],salePeriodText:'',inferredYear:false,saleRounds:[],
       inferredDate};
   };
-  for(const line of text.split(/\r\n?|\n/)) {
+  for(const line of prepare(text)) {
     const original=line.trim();
     const raw=original.replace(/^\*\*(.*)\*\*$/,'$1').replace(/^[^\p{L}\p{N}『「【]+/u,'').trim();
     if(!raw) continue;
     const n=normalize(raw);
+    if(original.startsWith('#')){
+      const tag=original.slice(1).replace(/(?:ライブINFO|LIVEINFO|告知)$/i,'');
+      if(item) item.suggestion=known('artist',tag)||item.suggestion;
+      continue;
+    }
+    const pair=n.match(/^(\d{1,2})\.(\d{1,2})\s*\/\s*(\d{1,2})\.(\d{1,2})(?:\s*\(.*\))?$/);
+    if(pair) {
+      flush(); shared=null; split=false; prefixVenue=''; date='';
+      monthDay=pad(pair[1])+'-'+pad(pair[2]);
+      moreDays=[infer(pad(pair[3])+'-'+pad(pair[4]))];
+      continue;
+    }
     if(item) {
       const match=raw.replace(/^[✖×❌︎️\s]+|[✖×❌︎️\s]+$/gu,'').match(artistLine);
       if(match) {
@@ -66,12 +111,29 @@ export function parseAnnouncements(text) {
       const slot=raw.match(appearanceLine);
       if(slot && artist) { artist[/^LIVE$/i.test(slot[1])?'appearanceTime':'meetTime']=slot[2].trim(); continue; }
     }
+    if(item && /^(?:🎤|📸|📷|物販|特典会)/u.test(original)) {
+      const value=original.replace(/^(?:🎤|📸|📷|物販|特典会)\s*[:：]?\s*/u,'');
+      const slot=original.startsWith('🎤')?'appearanceTime':'meetTime';
+      if(artist) artist[slot]=value;
+      else item.slots={...item.slots,[slot]:value};
+      continue;
+    }
+    if(item && /^(?:🎫|🎟)/u.test(original) && (shortDateLine.test(n) || dateLine.test(n))) {
+      item.salePeriodText=original;
+      continue;
+    }
     const d=n.match(dateLine), short=n.match(shortDateLine);
     if(d||short) {
-      flush(); shared=null; split=false; prefixVenue='';
+      const pending=item && !item.date && !monthDay && !date;
+      if(!pending) flush();
+      moreDays=[]; shared=null; split=false; prefixVenue='';
       const value=d?d[1]+'-'+pad(d[2]??d[4])+'-'+pad(d[3]??d[5]):'';
       date=validDate(value)?value:'';
       monthDay=short?pad(short[1])+'-'+pad(short[2]):'';
+      if(pending) {
+        const candidate=start(item.name);
+        Object.assign(item,{date:candidate.date,inferredDate:candidate.inferredDate});
+      }
       continue;
     }
     if(item?.price&&original.startsWith('※')) {item.price+=' / '+original;continue;}
@@ -98,6 +160,20 @@ export function parseAnnouncements(text) {
       if(name) item=start(name);
       continue;
     }
+    const at=normalize(original).match(/^(?:@(?=\s|[^a-zA-Z0-9_])|📍)\s*(.+)$/);
+    if(at || known('venue',raw)) {
+      const value=at?.[1]||known('venue',raw);
+      if(item) { if(at||!item.venue) item.venue=value; }
+      else if(!prefixVenue||at) prefixVenue=value;
+      continue;
+    }
+    if(item && known('artist',raw)) {item.suggestion=known('artist',raw);continue;}
+    const artists=n.match(/^(?:出演者?|ARTISTS?)\s*:\s*(.+)$/i);
+    if(item && artists) {
+      for(const name of artists[1].split(/[、,/]/).map(s=>s.trim()).filter(Boolean))
+        if(!item.appearances.some(a=>a.artist===name)) item.appearances.push({artist:name,appearanceTime:'',meetTime:''});
+      continue;
+    }
     if(venueLine.test(n)) {
       const value=raw.replace(/^(?:場所|会場|场地|VENUE)\s*[:：]\s*/i,'').trim();
       if(item) item.venue=value; else prefixVenue=value;
@@ -105,6 +181,32 @@ export function parseAnnouncements(text) {
     }
     if(item&&priceLine.test(n)) {
       item.price=raw.replace(/^(?:値段|料金|価格|票价|PRICE)\s*[:：]\s*/i,'').trim();
+      continue;
+    }
+    const node=n.match(/^(抽選受付|申込受付|申込期間|抽選申込|申込締切|当落発表|当落|結果発表|入金期限|支払期限|発券開始|発券期間|販売終了)\s*:?\s*(\d.*)$/);
+    if(item && node) {
+      const parsed=parsePeriod(node[2],item.date);
+      const key=/当落|結果/.test(node[1])?'result':/入金|支払/.test(node[1])?'payment':
+        /発券/.test(node[1])?'pickupStart':/締切/.test(node[1])?'deadline':
+        /販売終了/.test(node[1])?'saleEnd':'lotteryStart';
+      if(parsed && !item[key]) {
+        item[key]=parsed.sale;
+        if(key==='lotteryStart' && parsed.saleEnd) item.deadline=parsed.saleEnd;
+        if(key==='pickupStart' && parsed.saleEnd) item.pickupEnd=parsed.saleEnd;
+        item.inferredYear||=parsed.inferredYear;
+      } else item.salePeriodText=[item.salePeriodText,raw].filter(Boolean).join(' / ');
+      continue;
+    }
+    const ticket=n.match(/^(?:tickets?|チケ発|チケット|一般発売|発売|販売|先着)\s*:?\s*(\d.*)$/i)
+      || (/^(🎫|🎟)/u.test(original) && n.match(/^(\d.*)$/));
+    if(item && ticket){
+      const parsed=parsePeriod(ticket[1],item.date);
+      if(parsed && !item.sale && !item.saleRounds.length) Object.assign(item,parsed);
+      else if(parsed){
+        if(!item.saleRounds.length) item.saleRounds.push({name:'',sale:item.sale,saleEnd:item.saleEnd});
+        item.saleRounds.push({name:'',sale:parsed.sale,saleEnd:parsed.saleEnd});
+      } else item.salePeriodText=raw;
+      artist=null;
       continue;
     }
     const round=n.match(salesRoundLine);
@@ -133,7 +235,7 @@ export function parseAnnouncements(text) {
       if(/…|\.\.\./.test(value)) item.saleLinkText=value;
       else try {
         const address=new URL(/^https?:\/\//i.test(value)?value:'https://'+value).href;
-        if(url||/^(?:[^.]+\.)?(?:livepocket\.jp|tiget\.net|ticketdive\.com|eplus\.jp|pia\.jp|l-tike\.com|ticketbook\.jp)$/i.test(new URL(address).hostname)) item[key]=address;
+        if(url||/^(?:[^.]+\.)?(?:t-dv\.com|livepocket\.jp|tiget\.net|ticketdive\.com|eplus\.jp|pia\.jp|l-tike\.com|ticketbook\.jp)$/i.test(new URL(address).hostname)) item[key]=address;
         else item.saleLinkText=value;
       } catch {item.saleLinkText=value;}
       continue;
@@ -145,7 +247,7 @@ export function parseAnnouncements(text) {
       }
       continue;
     }
-    if(!item && !original.startsWith('#') && !raw.includes('#') && !/^https?:\/\/|[:：]/i.test(raw) && raw.length<=160) item=start(raw);
+    if(!item && !original.startsWith('#') && !raw.includes('#') && !/^https?:\/\/|[:：]/i.test(raw) && raw.length<=160) item=start(known('event',raw)||raw);
   }
   flush();
   return shows;

@@ -19,3 +19,15 @@ Oshi Ticket is a mobile-friendly ticket wallet for live shows. Keep track of tic
 ## Privacy and backups
 
 Your shows, notes, and ticket images stay in your current browser. They are not uploaded or synced across devices. Before switching devices or browsers, export a backup from **Settings & backup**, then import it in the new browser.
+
+## Oshi colors
+
+Open **Oshi colors** from Memories, a Live detail page or Settings. Choose a default or set a separate color for each group or artist. Names match the artist field exactly. Select a preset or a custom color, then save. In a photo editor, tap a colored artist name to assign just that artist or enter several names separated by commas. The photo calendar, Live cards and monthly PNG use these choices. Clearing a color leaves shows and photos intact.
+
+The map is stored in IndexedDB inside the memories backup under `oshiColors`. Values are six-digit RGB hex strings. The empty key holds the default. Older backups without this property remain readable. No account or automatic device sync is involved.
+
+## Combined calendar and Japanese announcements
+
+The calendar opens on All. A solid dot marks a show, a ring marks a ticket event, and both can share a date. Artist filters apply to both. Select a day for grouped details.
+
+Paste a notice like `12.19 (Sat)`, `『HEROINES LIVE』`, `@ 新宿住友ホール` and `✦ticket 12.14 22:30~` on separate lines. Check suggested names and inferred years before saving. The offline dictionary contains names and spellings only. A single opening time leaves the deadline blank.

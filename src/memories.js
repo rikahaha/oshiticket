@@ -1,3 +1,4 @@
+import {validateColors} from './colors.js?v=calendar2';
 export const categories = ['cheki','concertPhoto','fanPhoto'];
 export const reminderOptions = ['none','sameDay','dayBefore'];
 export const emptyMemories = () => ({photos:[],anniversaries:[]});
@@ -6,6 +7,7 @@ export const validMemoryDate = date => typeof date==='string' && /^\d{4}-\d{2}-\
 const isImage = src => typeof src==='string' && /^data:image\/(?:jpeg|png|gif|webp|avif|bmp|heic|heif);base64,[a-z\d+/]+={0,2}$/i.test(src);
 export function validateMemories(data) {
   if (!Array.isArray(data?.photos)||!Array.isArray(data?.anniversaries)) throw Error('memories');
+  validateColors(data.oshiColors);
   const photos = new Set(), anniversaries = new Set();
   for (const p of data.photos) {
     if (!p || typeof p.id!=='string'||!p.id||photos.has(p.id)||!validMemoryDate(p.date)||
@@ -53,7 +55,7 @@ export function chooseCover(photos,id) {
   return photo ? photos.map(p=>p.date===photo.date?{...p,cover:p.id===id}:p) : photos;
 }
 export function removeMemory(data,id) {
-  return {photos:data.photos.filter(p=>p.id!==id),anniversaries:data.anniversaries.map(a=>({ ...a,photoId:a.photoId===id?'':a.photoId,
+  return {...data,photos:data.photos.filter(p=>p.id!==id),anniversaries:data.anniversaries.map(a=>({ ...a,photoId:a.photoId===id?'':a.photoId,
     ...(a.share?.background===id?{share:{...a.share,background:''}}:{}) }))};
 }
 export function dueAnniversaries(anniversaries,today) {

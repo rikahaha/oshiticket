@@ -1,4 +1,11 @@
 const labels = {
+  oshi:['推色设置','推しカラー','Oshi colors'],
+  defaultColor:['默认推色','基本色','Default color'],
+  groupName:['团名或艺人名','グループ・アーティスト名','Group or artist name'],
+  addGroup:['添加团体','グループを追加','Add group'],
+  colorHint:['给团或艺人设专属色。未设置时，照片和 Live 使用默认色。','グループやアーティストごとに色を設定できます。未設定の場合は基本色を使います。','Choose colors for each artist or group. Unassigned shows and photos use the default.'],
+  resetColor:['清除','解除','Clear'], customColor:['自定义颜色','カスタムカラー','Custom color'],
+  saveColors:['保存推色','カラーを保存','Save colors'],
   memories:['回忆','思い出','Memories'], recordDay:['记录这一天','この日を記録','Remember this day'],
   addMemories:['添加照片','写真を追加','Add photos'], editMemory:['编辑照片','写真を編集','Edit photo'],
   memoryDate:['演出日期','公演日','Show date'], received:['收到日期','受取日','Date received'],
@@ -35,6 +42,14 @@ const labels = {
   cardMode:['卡片计数','カードのカウント','Card count'], elapsed:['相遇至今','出会ってから','Days together'], countdown:['周年倒计时','記念日まで','Anniversary countdown'],
   countdownEnded:['纪念日已过','記念日を過ぎました','Anniversary has passed'],
   screenshotCard:['截图模式','スクリーンショット表示','Screenshot mode'],
+  chooseDayCover:['选封面','表紙を選ぶ','Choose day cover'], doneCover:['完成','完了','Done'],
+  recapDay:['调整这一天','この日を調整','Edit this day'], hideDay:['隐藏当天','この日を非表示','Hide this day'],
+  showDay:['恢复当天','この日を表示','Restore this day'],
+  recapHint:['点有照片的日期格换图或隐藏；虚线格可恢复。','写真のある日をタップして差し替え・非表示。点線の日は復元できます。','Tap a photo day to swap or hide it. Tap a dashed day to restore it.'],
+  recapTitle:['标题','タイトル','Title'], recapBackground:['背景','背景','Background'], recapRatio:['图片比例','画像の比率','Image ratio'],
+  lilac:['淡紫','ラベンダー','Lavender'], cream:['奶油','クリーム','Cream'], ink:['夜色','ナイト','Night'],
+  portrait:['竖版 4:5','縦長 4:5','Portrait 4:5'], square:['方图 1:1','正方形 1:1','Square 1:1'],
+  recapDays:['天有照片','日分の写真','photo days'],
   celebrateDay:['纪念日标记','記念日マーク','Anniversary marker']
 
 };
