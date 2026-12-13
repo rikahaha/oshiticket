@@ -1,9 +1,9 @@
-import {colorsFor,marks,palette} from './colors.js?v=paper1';
-import {categories, reminderOptions, validMemoryDate, shiftMonth, groupMemories, summaryDays, chooseCover, removeMemory, validateMemories,anniversaryOccurs,nextAnniversary,calendarDayDifference} from './memories.js?v=paper1';
-import {jstDate} from './domain.js?v=paper1';
-import {paperThemes,paperFor} from './paper.js?v=paper1';
-import {monthGrid,recapLayout,paintRecap} from './recap.js?v=paper1';
-import {dataURL} from './storage.js?v=paper1';
+import {colorsFor,marks,palette} from './colors.js?v=ink1';
+import {categories, reminderOptions, validMemoryDate, shiftMonth, groupMemories, summaryDays, chooseCover, removeMemory, validateMemories,anniversaryOccurs,nextAnniversary,calendarDayDifference} from './memories.js?v=ink1';
+import {jstDate} from './domain.js?v=ink1';
+import {paperThemes,paperFor} from './paper.js?v=ink1';
+import {monthGrid,recapLayout,paintRecap} from './recap.js?v=ink1';
+import {dataURL} from './storage.js?v=ink1';
 
 export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawScreen,run}) {
   let month=jstDate().slice(0,7), day=jstDate(), artist='', screen='', seed, editing;
@@ -160,19 +160,30 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       <div class="actions">${btn('shareAnniversary','share-anniversary')}${btn('editAnniversary','edit-anniversary',a.id)}
       ${a.photoId?btn('originalPhoto','linked',a.photoId):''}</div>`;
   }
-  function colorPanel(key,label) {
+  function colorPanel(key,label,ink=false) {
+    const attr=ink?'data-ink':'data-theme';
+    const choices=ink?['#000000','#FFFFFF',...palette.filter(c=>c!=='#FFFFFF')]:palette;
     const saved=Object.entries(get().oshiColors||{});
-    const chip=(value,name)=>`<button type="button" data-theme="${value}" style="--chip:${paperThemes[value]?.paper||value}"
+    const chip=(value,name)=>`<button type="button" ${attr}="${value}" style="--chip:${paperThemes[value]?.paper||value}"
       aria-label="${esc(name)}" aria-pressed="${key===value}" title="${esc(name)}">${name!==value && !paperThemes[value]?esc(name):''}</button>`;
-    const current=paperThemes[key]?.paper||key;
-    const custom=!paperThemes[key]&&!palette.includes(key)&&!saved.some(([,color])=>color===key);
-    return `<div class="paper-colors" role="group" aria-label="${t(label)}">
+    const current=paperThemes[key]?.paper||key||'#000000';
+    const custom=key&&!paperThemes[key]&&!choices.includes(key)&&!saved.some(([,color])=>color===key);
+    return `<div class="paper-colors ${ink?'ink-panel':''}" role="group" aria-label="${t(label)}">
       <div class="paper-head"><strong>${t(label)}</strong>
-        <label>${t('customColor')}<input type="color" name="paper-color" class="${custom?'custom':''}" value="${current}"></label>
+        ${ink?`<button type="button" class="soft ink-auto" data-ink="" aria-pressed="${!key}">${t('autoInk')}</button>`:''}
+        <label>${t('customColor')}<input type="color" name="${ink?'ink-color':'paper-color'}" class="${custom?'custom':''}" value="${current}"></label>
       </div>
-      <div class="paper-swatches">${Object.keys(paperThemes).map(k=>chip(k,t(k))).join('')}${palette.map(k=>chip(k,k)).join('')}</div>
+      <div class="paper-swatches">${ink?'':Object.keys(paperThemes).map(k=>chip(k,t(k))).join('')}${choices.map(k=>chip(k,k)).join('')}</div>
       ${saved.length?`<div class="paper-artists" aria-label="${t('savedOshi')}">${saved.map(([name,color])=>chip(color,name||t('defaultColor'))).join('')}</div>`:''}
     </div>`;
+  }
+  function setInk(key) {
+    if(key) shareStyle.textColor=key;
+    else delete shareStyle.textColor;
+    const panel=root.querySelector('.ink-panel');
+    panel.querySelectorAll('[data-ink]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ink===key)));
+    panel.querySelector('input').classList.toggle('custom',!panel.querySelector('[aria-pressed=true]'));
+    drawAnniversary();
   }
   function setPaper(key) {
     const panel=root.querySelector('.paper-colors');
@@ -194,6 +205,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       ${screenshot?`<div class="actions">${back()}</div>`:`
       ${colorPanel(shareStyle.theme,'cardColor')}
       <small id="tint-hint" ${shareStyle.background?'':'hidden'}>${t('photoTint')}</small>
+      ${colorPanel(shareStyle.textColor,'cardInk',true)}
       ${select('card-mode',['elapsed','countdown'],shareStyle.mode,'cardMode',t)}
       ${select('card-background',['',...photos.map(p=>p.id)],shareStyle.background,'cardBackground',id=>{
         if(!id) return t('plainCard');
@@ -291,18 +303,22 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     const theme=shareStyle.theme, paper=paperFor(theme);
     const tint=paper.frame||paper.paper;
     c.fillStyle=theme==='lilac'?'#e8ddf7':tint;c.fillRect(0,0,width,height);
+    const ink=shareStyle.textColor||(image?'#FFFFFF':theme==='lilac'?'#29143f':paper.contrast||paper.ink);
+    const picker=root.querySelector('[name=ink-color]');
+    if(picker && picker.value!==ink.toLowerCase()) picker.value=ink;
     if(image) {
       const scale=Math.max(width/image.naturalWidth,height/image.naturalHeight);
       const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
       c.drawImage(image,(width-w)/2,(height-h)/2,w,h);
-      if(theme==='lilac') c.fillStyle='rgba(30,18,42,.70)';
+      const darkText=paperFor(ink).contrast==='#fff';
+      if(theme==='lilac'&&!darkText) c.fillStyle='rgba(30,18,42,.70)';
       else {
         c.fillStyle=tint+'88';c.fillRect(0,0,width,height);
-        c.fillStyle='rgba(0,0,0,.55)';
+        c.fillStyle=darkText?'rgba(255,255,255,.65)':'rgba(0,0,0,.55)';
       }
       c.fillRect(0,0,width,height);
     }
-    c.fillStyle=image?'#fff':theme==='lilac'?'#29143f':paper.contrast||paper.ink;
+    c.fillStyle=ink;
     c.textAlign='center';
     c.textBaseline='middle';
     c.font='600 44px system-ui';
@@ -378,6 +394,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   }
   root.addEventListener('input',e=>{
     const input=e.target;
+    if(input.name==='ink-color') {setInk(input.value.toUpperCase());return;}
     if(input.name==='paper-color') {setPaper(input.value.toUpperCase());return;}
     if(input.name==='recap-title') {recapTitle=input.value;drawRecap();return;}
     if(input.form?.dataset.memoryForm!=='anniversary') return;
@@ -417,6 +434,8 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     });
   });
   root.addEventListener('click',e=>{
+    const ink=e.target.closest('[data-ink]');
+    if(ink) {setInk(ink.dataset.ink);return;}
     const swatch=e.target.closest('[data-theme]');
     if(swatch) {setPaper(swatch.dataset.theme);return;}
     const tag=e.target.closest('[data-tag]');

@@ -1,4 +1,5 @@
 const labels = {
+  cardInk:['文字颜色','文字色','Text color'], autoInk:['自动','自動','Auto'],
   cardColor:['卡片配色','カードの色','Card color'],
   savedOshi:['我的推色','推しカラー','My oshi colors'],
   photoTint:['选色会改变照片上的滤色，不影响原图。','写真に色を重ねます。元の写真は変わりません。','Tint the photo on this card only.'],

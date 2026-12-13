@@ -1,5 +1,5 @@
-import {firstOf,shiftMonth} from './memories.js?v=paper1';
-import {paperFor} from './paper.js?v=paper1';
+import {firstOf,shiftMonth} from './memories.js?v=ink1';
+import {paperFor} from './paper.js?v=ink1';
 export function monthGrid(month) {
   const first=firstOf(month),offset=(first.getUTCDay()+6)%7;
   const count=(firstOf(shiftMonth(month,1))-first)/86400000;

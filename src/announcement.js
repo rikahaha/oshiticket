@@ -1,5 +1,5 @@
-import names from './names.js?v=paper1';
-import {jstDate} from './domain.js?v=paper1';
+import names from './names.js?v=ink1';
+import {jstDate} from './domain.js?v=ink1';
 function known(kind,text) {
   const key=text.normalize('NFKC').toLowerCase().replace(/\s/g,'');
   return Object.hasOwn(names[kind],key)?names[kind][key]:'';
