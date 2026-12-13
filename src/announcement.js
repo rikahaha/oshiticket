@@ -1,4 +1,4 @@
-import names from './names.js?v=ink1';
+import names from './names.js?v=names2';
 import {jstDate} from './domain.js?v=ink1';
 function known(kind,text) {
   const key=text.normalize('NFKC').toLowerCase().replace(/\s/g,'');
@@ -167,7 +167,10 @@ export function parseAnnouncements(text, today=jstDate()) {
       else if(!prefixVenue||at) prefixVenue=value;
       continue;
     }
-    if(item && known('artist',raw)) {item.suggestion=known('artist',raw);continue;}
+    // Leading punctuation can belong to an artist (&TEAM, =LOVE, [Alexandros]).
+    // Treat a bare NEWS heading as metadata, while keeping explicit artist lines.
+    const group=known('artist',original)||known('artist',raw);
+    if(item && group && group!=='NEWS') {item.suggestion=group;continue;}
     const artists=n.match(/^(?:出演者?|ARTISTS?)\s*:\s*(.+)$/i);
     if(item && artists) {
       for(const name of artists[1].split(/[、,/]/).map(s=>s.trim()).filter(Boolean))

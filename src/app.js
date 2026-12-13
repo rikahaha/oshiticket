@@ -5,7 +5,7 @@ import {emptyMemories,dueAnniversaries} from './memories.js?v=ink1';
 import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js?v=ink1';
 import {read,write,encode,decodeBackup,dataURL,imageData,readMemories,writeMemories,restore} from './storage.js?v=ink1';
 import {locales,translator} from './i18n.js?v=ink1';
-import {parseAnnouncements,validDate} from './announcement.js?v=ink1';
+import {parseAnnouncements,validDate} from './announcement.js?v=names2';
 const root = document.querySelector('#app');
 let lives = [], lang = localStorage.getItem('oshi-lang') || locales[0], page = 'today', view = '', current = '';
 let selected = jstDate(), month = selected.slice(0,7), mode = 'allDays', history = false;
