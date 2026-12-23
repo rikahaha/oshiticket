@@ -18,7 +18,7 @@ export function upgrade(live) {
 export const jstDate = (ms = Date.now()) => new Date(ms + 32400000).toISOString().slice(0,10);
 export const instant = value => value ? Date.parse(value + '+09:00') : NaN;
 export const dayAfter = date => new Date(Date.parse(date) + 86400000).toISOString().slice(0,10);
-export const archived = (live, now) => live.notGoing || now >= instant(live.end || dayAfter(live.date) + 'T00:00');
+export const archived = (live, now) => live.notGoing || now >= instant(live.end || (live.date ? dayAfter(live.date) + 'T00:00' : ''));
 export const artistSlots = (l,artist='') => (l.appearances||[]).filter(a=>a.appearanceTime&&(!artist||a.artist===artist));
 export const byShow = (a,b,artist='') => {
   const time=l=>artistSlots(l,artist).map(x=>{

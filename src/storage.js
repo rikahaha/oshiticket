@@ -36,7 +36,7 @@ export function decodeBackup(text) {
   const ids = new Set();
   for (const l of data.lives) {
     if (!l || typeof l.id !== 'string' || ids.has(l.id) || typeof l.name !== 'string' || !l.name.trim()
-      || typeof l.date !== 'string' || !date.test(l.date) || !Number.isFinite(Date.parse(l.date))
+      || typeof l.date !== 'string' || (!(data.version===2 && l.date==='') && (!date.test(l.date) || !Number.isFinite(Date.parse(l.date))))
       || !Array.isArray(l.artists) || l.artists.some(a => typeof a !== 'string')
       || !['time','venue','announcement','official','notes','end'].every(k => typeof l[k] === 'string')
       || (l.doors !== undefined && (typeof l.doors!=='string' || (l.doors&&!time.test(l.doors))))

@@ -77,6 +77,7 @@ export function home(
           : button(t("markPicked"), "pickup", "soft", attrs);
     return `<article class="task card ${top ? "priority-task" : ""} ${r.group === 0 ? "overdue-task" : ""}">${top ? `<div class="eyebrow">${t("priorityNow")}</div>` : ""}
     <h3>${r.group === 0 ? t("ended") + " · " : ""}${t(label)}</h3>
+    ${r.group === 0 && key === "payment" ? meta(t("verifyPaid")) : ""}
     ${meta(key === "deadline" && label === "canApply" ? t(key) : "", dateShort(r.at.slice(0, 10)), r.at.slice(11), "JST")}
     ${dots(live.artists)}${button(live.name, "detail", "task-name", idAttr(live))}
     ${round ? meta(roundName(round), round.platform) : ""}

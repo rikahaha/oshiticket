@@ -12,7 +12,7 @@ export const ticketAccess=live=>({
   instructions:live.ticketAccess?.instructions??'', number:live.ticketAccess?.number??''
 });
 export const hasTicketAccess=l=>l.images.some(i=>i.kind==='ticket')||!!(webUrl(ticketAccess(l).url)||ticketAccess(l).app||webUrl(ticketAccess(l).appUrl));
-export const walletEligible=l=>hasTicketAccess(l)||l.pickedUp||l.rounds.some(r=>['bought','paid','door','won','applied'].includes(r.status));
+export const walletEligible=l=>hasTicketAccess(l)||!!(ticketAccess(l).number||ticketAccess(l).instructions)||l.pickedUp||l.rounds.some(r=>['bought','paid','door','won','applied'].includes(r.status));
 export const memoItems=data=>data.memos||[];
 export const profiles=data=>data.profiles||[];
 export function organizerArtists(lives,data) {

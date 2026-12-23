@@ -93,7 +93,11 @@ export function organizerPages({
                 `<article class="card"><div><strong>${esc(l.name)}</strong>${meta(dateShort(l.date), l.venue)}</div>${button(t("addTicket"), "access-edit", "soft", idAttr(l))}</article>`,
             )
             .join("")
-        : empty("noTicketLive"))
+        : empty("noTicketLive")) +
+      '<div class="actions">' +
+      button("＋ " + t("add"), "wallet-new", "primary") +
+      button(t("pasteAnnouncement"), "wallet-paste", "soft") +
+      "</div>"
     );
   }
   function oshiList() {

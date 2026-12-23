@@ -10,6 +10,11 @@ const isImage = src => typeof src==='string' && /^data:image\/(?:jpeg|png|gif|we
 export function validateMemories(data, stored = () => false) {
   if (!Array.isArray(data?.photos)||!Array.isArray(data?.anniversaries)) throw Error('memories');
   validateColors(data.oshiColors);
+  if(data.calendarColors!==undefined){
+    const prefs=data.calendarColors;
+    if(!prefs||typeof prefs!=='object'||Array.isArray(prefs)||Object.entries(prefs).some(([key,value])=>
+      key==='follow'?typeof value!=='boolean':!['showDays','sale','lottery','draw','payment','pickup'].includes(key)||!validColor(value)))throw Error('calendarColors');
+  }
   validateOrganizer(data, stored);
   const photos = new Set(), anniversaries = new Set();
   for (const p of data.photos) {
