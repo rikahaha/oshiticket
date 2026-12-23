@@ -1,4 +1,14 @@
 const words = {
+ appearance:['外观','外観','Appearance'], themeMode:['显示模式','表示モード','Theme'],
+ themeSystem:['跟随系统','システムに合わせる','System'], themeLight:['浅色','ライト','Light'], themeDark:['深色','ダーク','Dark'],
+ liveInfo:['演出信息','公演情報','Show information'], ticketInfo:['票务与取票','チケット・引取','Tickets and pickup'],
+ tracking:['跟踪管理','追跡管理','Tracking'],
+ memoryActionsGroup:['回忆记录','思い出を記録','Memories'],
+ dataManagement:['数据管理','データ管理','Data management'],
+ dueToday:['待处理提醒','対応が必要なリマインダー','Needs attention'],
+ noUpcoming:['暂无后续提醒','今後のリマインダーはありません','No upcoming reminders'],
+ noMatches:['没有符合条件的演出','条件に一致する公演がありません','No matching shows'],
+ mainNav:['主要导航','メインナビゲーション','Main navigation'],
  checkArtist:['请核对艺人候选。','出演者候補をご確認ください。','Please verify the suggested artist.'],
  allDays:['全部','すべて','All'],
  today:['今天','今日','Today'], calendar:['月历','カレンダー','Calendar'], list:['我的 Live','マイライブ','My Lives'],
@@ -70,3 +80,17 @@ const words = {
 };
 export const locales = ['zh-CN','ja-JP','en'];
 export const translator = lang => key => words[key]?.[Math.max(0,locales.indexOf(lang))] ?? key;
+
+// Respect the saved explicit choice; otherwise match only supported device languages.
+export function resolveLocale(saved, preferred = []) {
+  if (locales.includes(saved)) return saved;
+  for (const candidate of preferred || []) {
+    const tag=String(candidate).toLowerCase();
+    const exact=locales.find(locale=>locale.toLowerCase()===tag);
+    if (exact) return exact;
+    const primary=tag.split('-')[0];
+    const match=locales.find(locale=>locale.toLowerCase().split('-')[0]===primary);
+    if (match) return match;
+  }
+  return locales[0];
+}

@@ -1,4 +1,8 @@
 const labels = {
+  noAnniversaries:['还没有纪念日','記念日はまだありません','No anniversaries yet'],
+  photoCountOne:['{n} 张照片','写真 {n} 枚','{n} photo'],
+  photoCount:['{n} 张照片','写真 {n} 枚','{n} photos'],
+  loadingPhotos:['正在读取照片…','写真を読み込み中…','Reading photos…'],
   pngHold:['如果没有自动保存，可长按图片保存到相册。','保存できない場合は、画像を長押しして写真に保存してください。','If saving does not start, touch and hold the image to save it.'],
   pngSaveError:['无法直接保存，请长按预览图片保存，或重试。','直接保存できません。プレビュー画像を長押しするか、もう一度お試しください。','Could not save directly. Touch and hold the preview or try again.'],
   cardInk:['文字颜色','文字色','Text color'], autoInk:['自动','自動','Auto'],

@@ -1,3 +1,4 @@
+import {captureFocus,restoreFocus} from './ui.js?v=ui3';
 // The empty key is the fallback. Artist names remain user data, not CSS.
 export const palette = ['#EF476F','#FF883C','#FFCD38','#23B576','#00B4D8','#4375F5','#9755D9','#FF87C5','#FFFFFF','#272735'];
 export const valid = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
@@ -18,6 +19,8 @@ export function marks(colors) {
 }
 
 export function editColors({names,colors,t,esc,save}) {
+  const opener = document.activeElement, focusRoot = document.querySelector('#app');
+  const focused=focusRoot?captureFocus(focusRoot,opener):null;
   const draft = new Map(Object.entries(colors || {}));
   const groups = new Set([...names,...draft.keys()].filter(Boolean));
   const dialog = document.createElement('dialog');
@@ -80,7 +83,7 @@ export function editColors({names,colors,t,esc,save}) {
     catch { dialog.querySelector('output').textContent = t('error'); button.disabled = false; }
   };
   dialog.querySelector('[data-cancel]').onclick = ()=>dialog.close();
-  dialog.onclose = ()=>dialog.remove();
+  dialog.onclose = ()=>{dialog.remove();if(opener?.isConnected) opener.focus({preventScroll:true});else if(focusRoot) restoreFocus(focusRoot,focused);};
   document.body.append(dialog);
   dialog.showModal();
   dialog.querySelector('[data-cancel]').focus();
