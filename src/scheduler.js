@@ -8,9 +8,14 @@ export function nextBoundary(lives, now) {
     if (archived(live, now)) continue;
     const end = instant(live.end);
     if (end > now) next = Math.min(next, end);
-    for (const { at, round } of ticketDates(live)) {
+    for (const { at, round, key } of ticketDates(live)) {
       if (round?.paused) continue;
       const time = instant(at);
+      if (
+        ["saleEnd", "deadline", "payment", "pickupEnd"].includes(key) &&
+        time - 86400000 > now
+      )
+        next = Math.min(next, time - 86400000);
       if (time >= now) next = Math.min(next, time === now ? time + 1 : time);
     }
   }

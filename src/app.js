@@ -1,3 +1,5 @@
+import {createGuide} from './guide.js';
+import {connectBack,returnFocus} from './navigation.js';
 import {button,heading,idAttr} from './controls.js';
 import {imageSource,imageLoader} from './image-view.js';
 import {lives,memories,loadState,commit,update,changeRound,saveOrganizer,saveMemories,replaceAll,backup} from './state.js';
@@ -12,7 +14,7 @@ import {ticketEditor,profileEditor,memoTimeline,memoEditor,memoDetail} from './o
 import {colorsFor,marks,editColors} from './colors.js?v=organizer1';
 import {memoryUI} from './memory-ui.js?v=storage4';
 import {memoryLabel} from './memory-labels.js?v=ui3';
-import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,purchased,pending,jstDate,archived,matches,byShow,artistSlots,instant} from './domain.js?v=ink1';
+import {roundPhase,statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,purchased,pending,jstDate,archived,matches,byShow,artistSlots,instant} from './domain.js?v=ink1';
 import {importBackup,dataURL,imageData} from './storage.js?v=storage4';
 import {locales,translator,resolveLocale} from './i18n.js?v=storage4';
 import {parseAnnouncements,validDate} from './announcement.js?v=artisttags1';
@@ -28,6 +30,7 @@ let filter = {calendar:'',list:''}, search = '', expanded = false, imageIndex = 
 let walletMode='upcoming',liveTab='calendar',oshiName='',memoId='',memoReturn='',memoSeed='',memoArtistReturn='',memoFormBack='',accessReturn='',ticketSearch='';
 let parsedDraftArtists=[];
 const t = key => memoryLabel(key,lang) ?? translator(lang)(key);
+const guide=createGuide(t);
 const link = (url,label,cls = 'soft') => {
   try {
     const u = new URL(url);
@@ -43,8 +46,10 @@ const savedArtistNames = () => organizerArtists(lives,memories);
 const artistFilter = () => `<select class="artist-filter" id="artist-filter" aria-label="${t('artists')}"><option value="">${t('all')}</option>${artistNames().map(a=>`<option ${a===filter[page]?'selected':''}>${esc(a)}</option>`).join('')}</select>`;
 const activeLive = () => lives.find(l => l.id === current);
 const roundName = r => r.name || t('defaultRound');
-const primaryStatus = l => ['paid','bought','won','applied'].find(k=>l.rounds.some(r=>r.status===k))
-  || (l.rounds.length===1?l.rounds[0].status:'waiting');
+const primaryStatus = l => {
+  const phases=l.rounds.map(r=>roundPhase(r));
+  return ['won','paid','bought','applied','door','onSale','canApply','waiting','untracked','ended','lost','paused'].find(k=>phases.includes(k))||'untracked';
+};
 const empty = key => emptyState(t(key));
 const canShow = l => hasTicketAccess(l);
 const showButton = l => canShow(l) ? button(t('showTicket'),'ticket','mint',idAttr(l)) : '';
@@ -81,7 +86,7 @@ const fields = ['name','date','announcement','time','doors','end','venue','price
 function field(k, val='', required=false, label=k) {
   const base=k.replace(/-\d+$/,'');
   const type=base==='date'?'date':['time','doors'].includes(base)?'time':[...nodes,...pickupNodes,'end'].includes(base)?'datetime-local':['announcement','saleUrl','paymentUrl','official','pickupUrl'].includes(k)?'url':'text';
-  return inputField({name:k,label:t(label),value:val,type,required,multiline:k==='notes',attrs:k==='notes'?'rows="4"':''});
+  return inputField({name:k,label:t(label),value:val,type,required,multiline:k==='notes'||k==='price',attrs:k==='notes'?'rows="4"':k==='price'?'rows="3"':''});
 }
 const methodSelect = method => selectField({name:'method',label:t('method'),keys:methods,value:method,localize:t});
 const roundInputs = r => field('roundName',r?.name||'',false,'roundName')+methodSelect(r?.method||'unspecified')+
@@ -122,15 +127,19 @@ const readTags = row => (row.querySelector('[name=artistTags]')?.value||'').spli
 const readAppearances = container => [...container.querySelectorAll('.appearance-fields')].map((group,i)=>
   Object.fromEntries(['artist','stage','appearanceTime','meetTime'].map(k=>[k,group.querySelector('[name="'+k+'-'+i+'"]').value.trim()]))
 ).filter(a=>a.artist);
-const pastedRoundFields = rounds => rounds.map((r,i)=>`<div class="pasted-round">${['roundName','sale','saleEnd'].map(k=>field(''+k+'-'+i,r[k==='roundName'?'name':k]||'',false,k)).join('')}</div>`).join('');
-const readPastedRounds = root => [...root.querySelectorAll('.pasted-round')].map((group,i)=>{
-  const get=k=>group.querySelector('[name="'+k+'-'+i+'"]').value.trim();
-  return {name:get('roundName'),sale:get('sale'),saleEnd:get('saleEnd')};
+const pastedRoundFields = rounds => rounds.map((r,i)=>{
+  const keys=r.method==='lottery'?['lotteryStart','deadline','result','payment']:['sale','saleEnd'];
+  return `<fieldset class="pasted-round" data-method="${r.method||'firstCome'}"><legend>${esc(r.name||t('saleRounds'))}</legend>${['roundName',...keys].map(k=>field(k+'-'+i,r[k==='roundName'?'name':k]||'',false,k)).join('')}</fieldset>`;
+}).join('');
+const readPastedRounds = container => [...container.querySelectorAll('.pasted-round')].map((group,i)=>{
+  const get=k=>group.querySelector('[name="'+k+'-'+i+'"]')?.value.trim()||'';
+  return {name:get('roundName'),method:group.dataset.method,...Object.fromEntries(nodes.map(k=>[k,get(k)]))};
 });
-const validatePastedRounds = root => [...root.querySelectorAll('.pasted-round')].every((group,i)=>{
-  const a=group.querySelector('[name="sale-'+i+'"]'),b=group.querySelector('[name="saleEnd-'+i+'"]');
+const validatePastedRounds = container => [...container.querySelectorAll('.pasted-round')].every((group,i)=>{
+  const [start,end]=group.dataset.method==='lottery'?['lotteryStart','deadline']:['sale','saleEnd'];
+  const a=group.querySelector('[name="'+start+'-'+i+'"]'),b=group.querySelector('[name="'+end+'-'+i+'"]');
   if(!a.value||!b.value||a.value<=b.value) return true;
-  b.setCustomValidity(t('orderError')); b.reportValidity(); return false;
+  b.setCustomValidity(t('orderError')); revealError(b); return false;
 });
 const parsingHints = l => [!l.date?'checkDate':'',l.inferredDate?'inferredDate':'',l.suggestion?'checkArtist':'',l.inferredYear?'inferredYear':'',l.saleLinkText?'checkPartialLink':'',l.salePeriodText?'checkPeriod':'']
   .filter(Boolean).map(k=>`<small class="parse-note">${t(k)}</small>`).join('');
@@ -139,8 +148,8 @@ const sameShow = (a,b) => ['name','date','time','venue'].every(k=>a[k]===b[k]);
 function previewAnnouncements() {
   const rows=parseAnnouncements(root.querySelector('#announcement-text').value,jstDate(),[...savedArtistNames(),...draftArtists.filter(a=>!parsedDraftArtists.includes(a))]).map(l=>{
     const [main,...extra]=l.saleRounds;
-    return main?{...l,sale:main.sale,saleEnd:main.saleEnd,roundName:main.name,extraRounds:extra}:
-      {...l,roundName:'',extraRounds:[]};
+    return main?{...l,...Object.fromEntries(nodes.map(k=>[k,main[k]||''])),method:main.method||'firstCome',roundName:main.name,extraRounds:extra}:
+      {...l,method:l.lotteryStart?'lottery':l.sale?'firstCome':'unspecified',roundName:'',extraRounds:[]};
   });
   const status=root.querySelector('#announcement-status');
   if(rows.length===1&&!lives.some(l=>sameShow(l,rows[0]))) {
@@ -151,7 +160,7 @@ function previewAnnouncements() {
       form.querySelector('#appearances').innerHTML=appearanceFields(schedules(l));
     }
     form.querySelector('#pasted-rounds').innerHTML=pastedRoundFields(l.extraRounds);
-    for(const key of [...importKeys,'roundName']) {
+    for(const key of [...importKeys,'roundName','method']) {
       const el=form.elements[key];
       if(el && !el.dataset.manual) {el.value=l[key]||'';el.setCustomValidity('');}
     }
@@ -168,28 +177,53 @@ function previewAnnouncements() {
   root.querySelector('#announcement-preview').innerHTML=rows.length?`<form id="announcement-form" novalidate>
     ${rows.map((l,i)=>{
       const duplicate=lives.some(existing=>sameShow(existing,l))||rows.slice(0,i).some(existing=>sameShow(existing,l));
-      return `<fieldset class="announcement-result"><legend>${i+1}. ${esc(l.name)}</legend>
-      <label class="announcement-select"><input name="include" type="checkbox" ${duplicate?'':'checked'}> ${t('includeShow')}</label>
+      return `<fieldset class="announcement-result">
+      <label class="announcement-select"><input name="include" type="checkbox" ${duplicate?'':'checked'} aria-label="${esc(t('includeShow')+' '+l.name)}">
+      <span class="preview-name">${esc(l.name)}</span></label>
       ${duplicate?`<small>${t('duplicateShow')}</small>`:''}
+      <small class="preview-meta">${esc([l.date||t('checkDate'),l.time,l.venue].filter(Boolean).join(' · '))}</small>
+      <details class="preview-fields" ${!l.date||!l.name?'open':''}>
+      <summary>${t('reviewShow')}${l.extraRounds.length?' · '+t('saleRounds')+' × '+(1+l.extraRounds.length):''}</summary>
+      <div class="preview-body">
       ${parsingHints(l)}
       ${importKeys.map(k=>field(k,l[k])).join('')}
       <label>${t('artistTagsEdit')}<textarea name="artistTags" rows="${Math.min(5,Math.max(2,parsedTags(l).length))}">${esc(parsedTags(l).join('\n'))}</textarea></label>
       <small>${t('tagScheduleHint')}</small>
       ${schedules(l).length?'<h3>'+t('artistSchedule')+'</h3>':''}
       ${appearanceFields(schedules(l))}
-      ${l.roundName?field('roundName',l.roundName):''}${pastedRoundFields(l.extraRounds)}
-      </fieldset>`;
+      ${methodSelect(l.method)}${field('roundName',l.roundName)}${pastedRoundFields(l.extraRounds)}
+      </div></details></fieldset>`;
     }).join('')}
-    <button class="primary wide" type="submit">${t('saveSelectedShows')}</button></form>`:'';
+    <div class="batch-bar">
+      <span role="status" id="batch-count"></span>
+      <button class="primary wide" type="submit" aria-describedby="batch-count">${t('saveSelectedShows')}</button>
+    </div></form>`:'';
+  if(rows.length) {
+    updateSelection();
+    root.querySelector('#announcement-form').scrollIntoView({block:'start'});
+  }
+}
+function updateSelection() {
+  const form=root.querySelector('#announcement-form');
+  if(!form)return;
+  const total=form.querySelectorAll('[name=include]').length;
+  const count=form.querySelectorAll('[name=include]:checked').length;
+  form.querySelector('#batch-count').textContent=count?t('batchCount').replace('{n}',count).replace('{total}',total):t('noSelectedShows');
+  form.querySelector('[type=submit]').disabled=count===0;
+}
+function revealError(input) {
+  const details=input.closest('details');
+  if(details) details.open=true;
+  input.scrollIntoView({block:'center'});
+  input.reportValidity();
 }
 function saveAnnouncements(form) {
   const chosen=[...form.querySelectorAll('.announcement-result')]
     .filter(row=>row.querySelector('[name="include"]').checked);
-  const status=root.querySelector('#announcement-status');
-  if(!chosen.length) { status.textContent=t('noSelectedShows'); return; }
+  if(!chosen.length) {updateSelection();return;}
   const additions=[];
   for(const row of chosen) {
-    const data=Object.fromEntries([...row.querySelectorAll('input:not([type="checkbox"])')].map(el=>[el.name,el.value.trim()]));
+    const data=Object.fromEntries([...row.querySelectorAll('input:not([type="checkbox"]),textarea[name=price]')].map(el=>[el.name,el.value.trim()]));
     const invalid=([...row.querySelectorAll('input')].find(el=>el.validity.badInput)?.name)||(!data.name?'name':!validDate(data.date)?'date':
       data.doors&&data.time&&data.doors>data.time?'time':
       data.sale&&data.saleEnd&&data.sale>data.saleEnd?'saleEnd':
@@ -199,7 +233,7 @@ function saveAnnouncements(form) {
     if(invalid) {
       const el=row.querySelector('[name="'+invalid+'"]');
       el.setCustomValidity(t(invalid==='time'?'doorsBeforeShow':invalid==='date'?'checkDate':invalid==='name'?'name':['saleEnd','deadline','pickupEnd'].includes(invalid)?'orderError':'checkWebLink'));
-      el.reportValidity(); return;
+      revealError(el); return;
     }
     if(!validatePastedRounds(row)) return;
     const extra=readPastedRounds(row);
@@ -207,7 +241,7 @@ function saveAnnouncements(form) {
     const appearances=readAppearances(row);
     additions.push({...show,id:crypto.randomUUID(),appearances,
       artists:[...new Set([...readTags(row),...appearances.map(a=>a.artist)])],images:[],pickedUp:false,notGoing:false,
-      rounds:[{...roundTemplate(),name:data.roundName||'',saleUrl:data.saleUrl,...Object.fromEntries(nodes.map(k=>[k,data[k]||'']))},
+      rounds:[{...roundTemplate(),name:data.roundName||'',method:row.querySelector('[name=method]').value,saleUrl:data.saleUrl,...Object.fromEntries(nodes.map(k=>[k,data[k]||'']))},
         ...extra.map(r=>({...roundTemplate(),...r,saleUrl:data.saleUrl}))]});
   }
   run(async()=>{
@@ -237,7 +271,7 @@ function form(l) {
   <button class="primary wide" type="submit">${t('save')}</button></form>`;
 }
 const chips = () => draftArtists.map((a,i)=>button(a+' ×','artist-remove','soft',`data-index="${i}" aria-label="${esc(t('remove')+' '+a)}"`)).join('');
-const statusSelect = (status,id='') => selectField({name:'status',label:t('status'),keys:statuses,value:status,localize:t,attrs:id?'id="detail-status"':''});
+const statusSelect = (status,id='') => selectField({name:'status',label:t('status'),keys:statuses,value:status,localize:key=>t(key==='waiting'?'unconfirmed':key),attrs:id?'id="detail-status"':''});
 const statusBadge = status => `<span class="badge status-badge ${statusTone(status)}">${esc(t(status))}</span>`;
 const liveSummary = l => heading(l.name)+meta(dateShort(l.date),l.time?t('time')+' '+l.time:'',l.venue)+(l.doors?meta(t('doors')+' '+l.doors):'');
 const milestoneSummary = (record,keys) => keys.map(k=>record[k]?meta(t(k),dateShort(record[k].slice(0,10)),record[k].slice(11),'JST'):'').join('');
@@ -267,9 +301,9 @@ function detail(l) {
     ${l.saleLinkText&&!l.rounds.some(r=>r.saleUrl)?meta(t('saleLinkText')+' · '+l.saleLinkText):''}
     ${l.salePeriodText?meta(t('salePeriodText')+' · '+l.salePeriodText):''}
     ${l.rounds.map((r,i)=>`<div class="round-card"><h3>${esc(roundName(r))}</h3>
-    ${meta(t(r.method),r.platform,r.paused?t('paused'):'')}
+    ${meta(t(r.method),r.platform,i===0&&pending(r.status)&&!r.paused?t(roundPhase(r)):'',r.paused?t('paused'):'')}
     ${milestoneSummary(r,nodes)}
-    ${i===0?statusSelect(r.status,true):statusBadge(r.status)}
+    ${i===0?statusSelect(r.status,true):statusBadge(roundPhase(r))}
     <div class="actions">${link(r.saleUrl,t('saleUrl'))}${link(r.paymentUrl,t('paymentUrl'))}
     ${button(t('editRound'),'edit-round','soft','data-round="'+esc(r.id)+'"')}
     ${r.paused?button(t('resumeRound'),'resume-round','soft','data-round="'+esc(r.id)+'"'):''}</div></div>`).join('')}
@@ -285,7 +319,7 @@ function detail(l) {
 }
 function settings() {
   const themes={system:'themeSystem',light:'themeLight',dark:'themeDark'};
-  return heading(t('settings'),t('local'))+
+  return heading(t('settings'),t('local'))+guide.settings()+
     `<section class="settings-section"><h2>${t('appearance')}</h2>
     ${selectField({name:'theme',label:t('themeMode'),keys:themeModes,value:theme.mode,localize:k=>t(themes[k]),attrs:'id="theme-mode"'})}
     ${selectField({name:'language',label:t('language'),keys:locales,value:lang,localize:k=>['简体中文','日本語','English'][locales.indexOf(k)],attrs:'id="language"'})}
@@ -293,6 +327,41 @@ function settings() {
     <section class="settings-section"><h2>${t('dataManagement')}</h2>${button(t('backup'),'export','primary')}<label>${t('restore')}<input id="import" type="file" accept=".json,application/json"></label></section>`;
 }
 const scrollMemory=createScrollMemory();
+const origin=returnFocus(root);
+const syncBack=connectBack(root,()=>busy);
+let dirty=false, newDraft=null;
+const isEditor=()=>['form','round','memo-form','profile-form','access-edit'].includes(view);
+function markDirty(){ if(isEditor()) dirty=true; }
+window.addEventListener('beforeunload',e=>{
+  if(dirty||newDraft){e.preventDefault();e.returnValue='';}
+});
+
+// Keep the form nodes only for an unsaved new Live, in this tab's memory.
+// This preserves manual corrections, selection and expanded rows without
+// writing private drafts or ticket information to localStorage.
+function leaveEditor(){
+  if(!dirty) return true;
+  if(view==='form'&&!current){
+    newDraft={main:root.querySelector('main'),artists:draftArtists,parsed:parsedDraftArtists,scroll:window.scrollY};
+    return true;
+  }
+  return confirm(t('discardChanges'));
+}
+function addLive(){
+  current='';
+  navigate('form');
+  if(!newDraft)return;
+  const draft=newDraft;
+  newDraft=null;
+  draftArtists=draft.artists;
+  parsedDraftArtists=draft.parsed;
+  draft.main.querySelector('.draft-banner')?.remove();
+  root.querySelector('main').replaceWith(draft.main);
+  draft.main.querySelector('h1').insertAdjacentHTML('afterend',`<div class="draft-banner notice" role="status">${esc(t('draftRestored'))} ${button(t('clearDraft'),'clear-draft','soft')}</div>`);
+  dirty=true;
+  window.scrollTo(0,draft.scroll);
+  focusHeading();
+}
 let renderedRoute='';
 
 const organizer=()=>organizerPages({t,lang,empty,dateLabel,dateShort,statusBadge,primaryStatus,showButton,savedArtistNames,oshiName,walletMode,ticketSearch});
@@ -303,7 +372,7 @@ function refreshDue(){
   if((page==='memories'&&!view)||view==='memory-live'){
     memory.refreshDate();
     schedule([],Date.now());
-  } else if(!view) render();
+  } else if(!view||view==='detail') render();
 }
 function render(preserveFocus=true,transition='') {
   const focused=preserveFocus?captureFocus(root,document.activeElement):null;
@@ -321,13 +390,17 @@ function render(preserveFocus=true,transition='') {
   document.documentElement.lang=lang;
   root.innerHTML=`<div class="shell ${['ticket','image','timetable'].includes(view)?'viewer':''}">
   ${navigationHeader({mode:navMode,backLabel:t('back'),backTarget:nestedMemory?'memory':'app',settingsLabel:t('settings'),showSettings:!view&&(!memoryPage||memory.canOpenSettings())})}
-  <main>${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
+  <main>${!view&&page==='today'?guide.home():''}${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
   ${view||nestedMemory?'':`<footer>${['today','calendar','list'].includes(page)?`<div class="add-row">${button('＋ '+t('add'),'add','primary')}</div>`:''}${primaryNavigation([{key:'today',text:t('homeTab'),icon:'today'},{key:liveTab,text:t('liveTab'),icon:'live'},{key:'wallet',text:t('walletTab'),icon:'wallet'},{key:'oshi',text:t('oshiTab'),icon:'oshi'},{key:'memories',text:t('memoryTab'),icon:'memories'}],page,t('mainNav'))}</footer>`}</div>`;
   loadImages(root);
-  schedule(view||memoryPage?[]:lives,now);
+  schedule((view&&view!=='detail')||memoryPage?[]:lives,now);
   memory.drawRecap();
   memory.drawAnniversary();
-  if((changed&&hadRoute)||transition){window.scrollTo(0,transition==='back'?scrollMemory.restore(route):0);focusHeading();}
+  syncBack();
+  if((changed&&hadRoute)||transition){
+    window.scrollTo(0,transition==='back'?scrollMemory.restore(route):0);
+    if(transition!=='back'||!origin.restore(route)) focusHeading();
+  }
   else if(focused&&!restoreFocus(root,focused)) focusHeading();
 }
 function focusHeading() {
@@ -335,13 +408,15 @@ function focusHeading() {
   if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
   else root.querySelector('.navigation-back')?.focus({preventScroll:true});
 }
-function navigate(next,returning=false) { view=next; notice=''; render(false,returning?'back':'forward'); }
+function navigate(next,returning=false) { dirty=false; view=next; notice=''; render(false,returning?'back':'forward'); }
 async function run(work) {
   if (busy) return;
   busy=true;
   try { await work(); } catch (error) {
     notice=storageMessage(error,t);
-    report(root,notice);
+    const batch=root.querySelector('#batch-count');
+    if(batch) batch.textContent=notice;
+    else report(root,notice);
   } finally { busy=false; }
 }
 function addArtist() {
@@ -355,6 +430,8 @@ root.addEventListener('click',event=>{
   const b=event.target.closest('[data-act]');
   if (!b||busy) return;
   const {act,id,key,index,date,status,round,value}=b.dataset;
+  if(['detail','ticket','timetable','access-edit','oshi-open','memo-open','edit','edit-round','settings','add'].includes(act)) origin.remember(renderedRoute,b);
+  if(['copy-live','artist-add','artist-remove','parse-announcement','add-appearance','platform-tag'].includes(act)) markDirty();
   switch(act) {
     case 'nav': page=key; if(['calendar','list'].includes(key))liveTab=key; current=''; if(key==='memories') memory.start(); navigate(''); break;
     case 'live-anniversary': memory.startAnniversary(activeLive()); navigate('memory-live'); break;
@@ -391,7 +468,9 @@ root.addEventListener('click',event=>{
         }});
       break;
     case 'settings': navigate('settings'); break;
-    case 'add': current=''; navigate('form'); break;
+    case 'guide-open': case 'guide-close': case 'guide-next': case 'guide-prev': guide.action(act,root);break;
+    case 'add': guide.finish();addLive(); break;
+    case 'clear-draft': if(confirm(t('discardChanges')))navigate('form');break;
     case 'edit': navigate('form'); break;
     case 'edit-round': currentRound=round; navigate('round'); break;
     case 'add-round': currentRound=''; navigate('round'); break;
@@ -416,6 +495,7 @@ root.addEventListener('click',event=>{
       await update(l.id,{images:l.images.filter((_,i)=>i!==removeAt)}); navigate(view==='timetable'?'timetable':'detail');
     }); break;
     case 'back':
+      if(!leaveEditor()) break;
       if (view==='access-edit') navigate(accessReturn,true);
       else if(view==='profile-form') navigate(oshiName?'oshi-detail':'',true);
       else if(view==='memo-form') navigate(memoId?'memo-detail':memoFormBack,true);
@@ -488,6 +568,7 @@ root.addEventListener('touchend',e=>{
 },{passive:true});
 root.addEventListener('keydown',e=>{if(e.target.id==='artist-input'&&e.key==='Enter'){e.preventDefault();addArtist();}});
 root.addEventListener('input',e=>{
+  markDirty();
   if(['access-form','profile-form','memo-form'].includes(e.target.form?.id))e.target.setCustomValidity?.('');
   if(e.target.form?.id==='live-form' && e.target.name) e.target.dataset.manual='1';
   if(e.target.id==='announcement-text') {
@@ -495,7 +576,16 @@ root.addEventListener('input',e=>{
     root.querySelector('#announcement-status').textContent='';
   }
   if(e.target.form?.id==='announcement-form') {
-    for(const el of e.target.closest('fieldset').elements) el.setCustomValidity?.('');
+    const row=e.target.closest('.announcement-result');
+    for(const el of row.elements) el.setCustomValidity?.('');
+    if(e.target.name==='include') updateSelection();
+    if(['date','time','venue','name'].includes(e.target.name)){
+      const value=k=>row.querySelector('[name="'+k+'"]').value;
+      const name=value('name')||t('name');
+      row.querySelector('.preview-name').textContent=name;
+      row.querySelector('[name=include]').setAttribute('aria-label',t('includeShow')+' '+name);
+      row.querySelector('.preview-meta').textContent=[value('date')||t('checkDate'),value('time'),value('venue')].filter(Boolean).join(' · ');
+    }
   }
   if(e.target.id==='wallet-search'){ticketSearch=e.target.value;root.querySelector('#wallet-results').innerHTML=organizer().walletResults(Date.now());}
   if(e.target.id==='search'){search=e.target.value;document.querySelector('#results').innerHTML=results(Date.now());loadImages(root);}
@@ -572,6 +662,7 @@ root.addEventListener('submit',e=>{
   });
 });
 root.addEventListener('change',e=>{
+  markDirty();
   const el=e.target;
   if(el.id==='copy-source'){root.querySelector('[data-act="copy-live"]').disabled=!el.value;root.querySelector('#copy-result').textContent='';}
   if(el.id==='artist-filter'){filter[page]=el.value;render();root.querySelector('#artist-filter')?.focus({preventScroll:true});}
@@ -593,13 +684,14 @@ root.addEventListener('change',e=>{
       const next=await importBackup(await el.files[0].text());
       if((lives.length||memories.photos.length||memories.anniversaries.length||Object.keys(memories.oshiColors||{}).length||memoItems(memories).length||profiles(memories).length)&&!confirm(t('replace'))) return;
       const nextMemories=next.includesMemories?{oshiColors:memories.oshiColors,...next.memories}:memories;
-      await replaceAll(next.lives,nextMemories); filter={calendar:'',list:''}; notice=t('imported'); render();
+      await replaceAll(next.lives,nextMemories); newDraft=null; guide.finish(); filter={calendar:'',list:''}; notice=t('imported'); render();
     } finally { el.value=''; }
   });
 });
 window.addEventListener('oshi-blocked', () => { root.textContent = t('upgradeBlocked'); });
 try {
   await loadState();
+  guide.start(!lives.length&&!memories.photos.length&&!memories.anniversaries.length&&!profiles(memories).length&&!memoItems(memories).length&&!Object.keys(memories.oshiColors||{}).length);
 } catch (error) {
   // Never let the user write an empty fallback over an unreadable database.
   root.textContent = storageMessage(error,t) + ' ' + t('loadFailed');

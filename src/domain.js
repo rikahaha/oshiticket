@@ -33,6 +33,20 @@ export function ticketDates(live) {
   return [...live.rounds.flatMap(round=>nodes.filter(key=>round[key]).map(key=>({key,at:round[key],round}))),
     ...pickupNodes.filter(key=>purchased(live)&&live[key]).map(key=>({key,at:live[key]}))];
 }
+// Presentation only: never overwrite the user's purchase or application state.
+export function roundPhase(round, now = Date.now()) {
+  if (!pending(round.status)) return round.status;
+  if (round.paused) return 'paused';
+  const windows = [[round.sale,round.saleEnd,'onSale'],[round.lotteryStart,round.deadline,'canApply']];
+  let closed = false, future = false;
+  for (const [start,end,phase] of windows) {
+    if (end && instant(end)<=now) { closed=true; continue; }
+    if (start && instant(start)<=now) return phase;
+    if (start || end) future=true;
+  }
+  return closed && !future ? 'ended' : future ? 'waiting' : 'untracked';
+}
+
 export function reminders(lives, now) {
   const today = jstDate(now);
   return lives.filter(l => !archived(l,now)).flatMap(live => ticketDates(live).flatMap(({round,key,at})=>{
@@ -55,7 +69,11 @@ export function reminders(lives, now) {
       if (!purchased(live) || live.pickedUp || (live.pickupStart && now < instant(live.pickupStart))) return [];
       if (key==='pickupStart' && live.pickupEnd && now >= instant(live.pickupEnd)) return [];
     }
-    const group = key==='lotteryStart' && when<=now ? 1 : when<now ? 0 : at.slice(0,10)===today ? 1 : 2;
+    if (key==='sale' && when<=now) label='onSale';
+    const started = ['onSale','canApply','result','pickupStart'].includes(label) && when<=now;
+    const closed = ['saleEnd','deadline','pickupEnd','payment'].includes(key) && when<=now;
+    const soon = ['saleEnd','deadline','pickupEnd','payment'].includes(key) && when>now && when-now<=86400000;
+    const group = closed ? 0 : started || soon || at.slice(0,10)===today ? 1 : 2;
     return [{live,round,key,label,at,group}];
   })).sort((a,b) => a.group-b.group || a.at.localeCompare(b.at));
 }

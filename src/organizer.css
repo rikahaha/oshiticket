@@ -83,3 +83,39 @@ h2{font-size:1.1rem;letter-spacing:-.026em;margin-bottom:12px}
 .ticket-preview img{max-height:76dvh}
 .oshi-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:100%;padding:0;text-align:left}
 .oshi-gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+
+/* Time-sensitive actions stay above optional lists. */
+.task-fold{margin:14px 0}
+.task-fold summary,.preview-fields summary{color:var(--purple);cursor:pointer;padding-block:11px;min-height:44px;font-weight:650}
+.task-fold .task.overdue-task{color:var(--muted);background:var(--soft-surface);border-color:var(--line)}
+#announcement-form{scroll-margin-top:calc(var(--navigation-height) + env(safe-area-inset-top,0px) + 12px)}
+#announcement-form .announcement-result{display:block;margin-block:8px;padding:8px 12px}
+.announcement-select input[name=include]{width:20px;height:20px;min-height:20px;flex:none;accent-color:var(--purple)}
+.announcement-select{min-height:44px;cursor:pointer}
+.preview-name{font-weight:700}
+.preview-body{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.preview-body :is(input,textarea,select){scroll-margin-block:110px 150px}
+.batch-bar{position:sticky;bottom:0;z-index:2;display:grid;gap:6px;padding:10px 0 max(10px,env(safe-area-inset-bottom));background:var(--lavender);font-size:.88rem}
+.batch-bar button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-height:450px){.batch-bar{position:static}}
+.seg.wallet-switch button{flex:1 1 auto;padding-inline:6px;overflow-wrap:normal}
+.seg.wallet-switch button:first-child{flex-grow:1.3}
+.detail-toolbar button{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+:lang(ja) .detail-toolbar button{flex:1 0 8em}
+main :is(button,a,input,select,textarea,summary){scroll-margin-block:80px 145px}
+@media(max-width:360px){
+  .seg.wallet-switch button{padding-inline:4px;font-size:.9rem}
+  .detail-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .detail-toolbar button{padding-inline:5px}
+}
+@media(max-width:19rem){.seg.wallet-switch{flex-wrap:wrap}}
+.welcome{padding:12px 18px 18px;background:var(--lavender);color:var(--ink);border-radius:var(--radius-card);margin-block:10px 20px}
+.guide-actions,.guide-head,.guide-track{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.guide-head{font-size:.88rem;color:var(--purple)}
+.guide-head button{padding-inline:4px}
+.guide-track i{height:4px;background:var(--paper);flex:1;border-radius:6px}
+.guide-track .filled{background:var(--purple)}
+.welcome h2{margin:18px 0 8px}
+.welcome p{font-size:.95rem;line-height:1.6}
+.guide-actions{margin-top:16px;justify-content:end;flex-wrap:wrap}
+.guide-actions .primary{min-width:7em}

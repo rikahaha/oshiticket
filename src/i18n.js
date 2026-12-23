@@ -1,4 +1,25 @@
 const words = {
+ guideTitle:['新手教程','使い方ガイド','Quick guide'],
+ guideSkip:['跳过','スキップ','Skip'],guidePrev:['上一步','前へ','Previous'],guideNext:['下一步','次へ','Next'],guideDone:['知道了','完了','Got it'],
+ guideImport:['先收藏一场 Live','まずはライブを登録','Save your first show'],
+ guideImportBody:['点下方「＋ 新增 Live」，粘贴一条或多条日文公告。核对场次、日期和售票轮次后再保存。也可以只填演出名称和日期。','下の「＋」から告知文をまとめて貼り付け、公演日や販売日程を確認して保存します。公演名と日付だけでも登録できます。','Tap + to paste one or more Japanese announcements. Check the dates and ticket rounds before saving. A title and date also work.'],
+ guideDates:['打开首页，查看下一项截止时间','ホームで締切を確認','Check deadlines on Home'],
+ guideDatesBody:['时间均为日本时间。申请、中选或付款后，在演出详情更新状态。提醒只在打开网站时显示，不会推送到手机。','時刻は日本時間です。申込・当選・支払い後は公演詳細で状態を更新してください。通知はサイト内にのみ表示されます。','Times are in Japan time. Update the show after entering, winning or paying. Reminders appear in the app only. There are no push notifications.'],
+ guideTicket:['入场时，从票夹打开票券','入場時はチケットから','Keep tickets ready'],
+ guideTicketBody:['在票夹选择演出，添加票券图片或链接。记录只存在当前浏览器，换设备前请到设置导出备份。','チケットから公演を選び、画像やリンクを保存します。データはこのブラウザだけに残るため、機種変更前に設定からバックアップしてください。','Choose a show in Tickets and add an image or link. Data stays in this browser. Export a backup in Settings before changing devices.'],
+
+ discardChanges:['放弃未保存的更改？','保存していない変更を破棄しますか？','Discard unsaved changes?'],
+ draftRestored:['已恢复本页草稿，关闭页面前请保存。','下書きを復元しました。ページを閉じる前に保存してください。','Draft restored. Save before closing this tab.'],
+ clearDraft:['清空草稿','下書きを破棄','Discard draft'],
+
+ reviewShow:['核对与编辑','確認・編集','Review and edit'],
+ batchCount:['已选择 {n} / {total} 场','{total} 件中 {n} 件を選択','{n} of {total} selected'],
+
+ onSale:['售票中','販売中','On sale'],ended:['已截止','受付終了','Closed'],
+ unconfirmed:['尚未申请或购票','未申込・未購入','Not entered or purchased'],
+ untracked:['未设置售票时间','販売日時未設定','Sale dates unknown'],
+ priorityNow:['优先处理','優先事項','Next action'],
+
  quotaError:['存储空间不足，未保存。请释放空间后重试。','空き容量が不足しています。容量を確保して再試行してください。','Not saved. Free up storage and try again.'],
  staleError:['其他页面已更新数据，未保存。请复制未保存的内容后刷新。','別のタブで更新されました。未保存の内容をコピーして再読み込みしてください。','Another tab made changes. Copy unsaved edits and reload.'],
  checksumError:['备份校验失败，数据未更改。','バックアップの検証に失敗しました。データは変更されていません。','Backup checksum failed. No data changed.'],

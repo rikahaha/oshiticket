@@ -104,6 +104,16 @@ function artistMatcher(userArtists) {
 export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
   const matchArtist=artistMatcher(userArtists);
   let pendingArtists=[];
+  let ticketClass='',priceBlock=false,periodName='';
+  function preservePeriod(text) {
+    item.salePeriodText=[item.salePeriodText,text].filter(Boolean).join(' / ');
+  }
+  function addWindow(name,period,lottery) {
+    const fields=lottery ? {lotteryStart:period.sale,deadline:period.saleEnd,method:'lottery'}
+      : {sale:period.sale,saleEnd:period.saleEnd,method:'firstCome'};
+    item.saleRounds.push({name:[ticketClass,name].filter(Boolean).join(' · '),...fields});
+    item.inferredYear ||= period.inferredYear;
+  }
   function suggestArtist(name) {
     if(!name) return;
     const candidates=item?item.artistCandidates:pendingArtists;
@@ -120,6 +130,14 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
   let date='', monthDay='', item=null, shared=null, split=false, prefixVenue='', artist=null, saleHeading=false;
   const flush=()=>{
     if(item?.name) {
+      // Keep standalone application windows separate from first-come sales.
+      if (item.lotteryStart && (item.sale || item.saleRounds.length)) {
+        item.saleRounds.unshift({name:'抽選',method:'lottery',lotteryStart:item.lotteryStart,deadline:item.deadline||'',result:item.result||'',payment:item.payment||''});
+        item.lotteryStart=item.deadline=item.result=item.payment='';
+      }
+      if (item.saleRounds.length && item.sale && !item.saleRounds.some(r=>r.sale===item.sale && r.saleEnd===item.saleEnd)) {
+        item.saleRounds.push({name:'一般販売',sale:item.sale,saleEnd:item.saleEnd,method:'firstCome'});
+      }
       if(!item.appearances.length)
         for(const name of item.artistCandidates) item.appearances.push({artist:name,appearanceTime:'',meetTime:''});
       if(item.appearances.length===1 && item.slots) Object.assign(item.appearances[0],item.slots);
@@ -127,6 +145,7 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
       for(const day of moreDays) if(day && day!==item.date) shows.push({...item,date:day});
     }
     item=null; artist=null; saleHeading=false;
+    ticketClass=periodName='';priceBlock=false;
   };
   const start=name=>{
     const year=name.match(/(?:^|[^\d])(20\d{2})(?!\d)/)?.[1];
@@ -204,7 +223,14 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
       }
       continue;
     }
-    if(item?.price&&/^[※／/]/.test(original)) {item.price+=' / '+original.replace(/^[／/]\s*/,'');continue;}
+    if (item && priceBlock) {
+      if (/^(?:[✖×]|[（(]|※(?!当落|結果|入金|支払))/.test(original) || /(?:円|[¥￥]\d)/.test(original) && !priceLine.test(n)) {
+        item.price=[item.price,original].filter(Boolean).join(' / ');
+        continue;
+      }
+      priceBlock=false;
+    }
+    if(item?.price&&!saleHeading&&/^(?:※(?!当落|結果|入金|支払)|[／/])/.test(original)) {item.price+=' / '+original.replace(/^[／/]\s*/,'');continue;}
     if(!item&&/^(?:タイテ情報|タイテ変更|タイムテーブル情報|タイムテーブル決定|LIVE情報|ライブ情報|告知情報)/i.test(raw)) continue;
     if(item&&(original.startsWith('🎁')||perkLine.test(raw))) {
       const value=raw.replace(perkLine,'').trim();
@@ -256,7 +282,22 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
       item.price=raw;continue;
     }
     if(item&&priceLine.test(n)) {
+      priceBlock=true;
       item.price=raw.replace(/^(?:値段|料金|価格|票价|PRICE)\s*[:：]\s*/i,'').trim();
+      continue;
+    }
+    if (item && /^◉/.test(original)) { ticketClass=raw; periodName=''; continue; }
+    if (item && /^(?:前方先着販売|一般先着|先行抽選|抽選販売|一般販売)$/.test(n)) {
+      periodName=raw;
+      continue;
+    }
+    const windowLine=n.match(/^(.{1,24}?(?:エリア|チケット)\((?:抽選販売|先着販売)\)|先行抽選|抽選販売|一般先着|先着販売|一般販売|前方先着販売|一般発売)\s*:\s*(.*)$/);
+    if (item && (windowLine || (periodName && /^\d/.test(n)))) {
+      const label=windowLine?.[1]||periodName;
+      const period=parsePeriod(windowLine?.[2]??n,item.date);
+      if(period) addWindow(label,period,label.includes('抽選'));
+      else preservePeriod(original);
+      periodName='';
       continue;
     }
     const node=n.match(/^(抽選受付|申込受付|申込期間|抽選申込|申込締切|当落発表|当落|結果発表|入金期限|支払期限|発券開始|発券期間|販売終了)\s*:?\s*(\d.*)$/);
@@ -265,7 +306,11 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
       const key=/当落|結果/.test(node[1])?'result':/入金|支払/.test(node[1])?'payment':
         /発券/.test(node[1])?'pickupStart':/締切/.test(node[1])?'deadline':
         /販売終了/.test(node[1])?'saleEnd':'lotteryStart';
-      if(parsed && !item[key]) {
+      const draw=item.saleRounds.findLast(r=>r.method==='lottery');
+      if (parsed && draw && (key==='result'||key==='payment') && !draw[key]) {
+        draw[key]=parsed.sale;
+        item.inferredYear ||= parsed.inferredYear;
+      } else if(parsed && !item[key]) {
         item[key]=parsed.sale;
         if(key==='lotteryStart' && parsed.saleEnd) item.deadline=parsed.saleEnd;
         if(key==='pickupStart' && parsed.saleEnd) item.pickupEnd=parsed.saleEnd;
@@ -317,7 +362,7 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
       if(/…|\.\.\./.test(value)) item.saleLinkText=value;
       else try {
         const address=new URL(/^https?:\/\//i.test(value)?value:'https://'+value).href;
-        if(url||/^(?:[^.]+\.)?(?:t-dv\.com|livepocket\.jp|tiget\.net|ticketdive\.com|eplus\.jp|pia\.jp|l-tike\.com|ticketbook\.jp|ticketvillage\.jp)$/i.test(new URL(address).hostname)) item[key]=address;
+        if(url||/^(?:[^.]+\.)?(?:t-dv\.com|livepocket\.jp|tiget\.net|ticketdive\.com|eplus\.jp|pia\.jp|l-tike\.com|ticketbook\.jp|ticketvillage\.jp|animate-ticket\.com)$/i.test(new URL(address).hostname)) item[key]=address;
         else item.saleLinkText=value;
       } catch {item.saleLinkText=value;}
       continue;
