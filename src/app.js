@@ -4,10 +4,11 @@ import {memoryLabel} from './memory-labels.js?v=png1';
 import {emptyMemories,dueAnniversaries} from './memories.js?v=ink1';
 import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js?v=ink1';
 import {read,write,encode,decodeBackup,dataURL,imageData,readMemories,writeMemories,restore} from './storage.js?v=ink1';
-import {locales,translator} from './i18n.js?v=artisttags1';
+import {locales,translator,resolveLocale} from './i18n.js?v=ui2';
 import {parseAnnouncements,validDate} from './announcement.js?v=artisttags1';
+import {dashboardReminders,statusTone} from './dashboard.js?v=ui2';
 const root = document.querySelector('#app');
-let lives = [], lang = localStorage.getItem('oshi-lang') || locales[0], page = 'today', view = '', current = '';
+let lives = [], lang = resolveLocale(localStorage.getItem('oshi-lang'),navigator.languages), page = 'today', view = '', current = '';
 let selected = jstDate(), month = selected.slice(0,7), mode = 'allDays', history = false;
 let currentRound = '';
 let filter = {calendar:'',list:''}, search = '', expanded = false, imageIndex = 0, backView = '', timetableBack = '', draftArtists = [], notice = '', busy = false;
@@ -28,7 +29,7 @@ const dateShort = date => dateLabel(date,{month:'numeric',day:'numeric'});
 const dots = (artists,focus='')=>marks(colorsFor(memories.oshiColors,artists,focus));
 const artistNames = () => [...new Set(lives.flatMap(l => l.artists))].sort((a,b) => a.localeCompare(b,lang));
 const savedArtistNames = () => [...new Set([...artistNames(),...Object.keys(memories.oshiColors||{}),...memories.photos.flatMap(p=>p.artists||[])].filter(Boolean))];
-const artistFilter = () => `<select id="artist-filter" aria-label="${t('artists')}"><option value="">${t('all')}</option>${artistNames().map(a=>`<option ${a===filter[page]?'selected':''}>${esc(a)}</option>`).join('')}</select>`;
+const artistFilter = () => `<select class="artist-filter" id="artist-filter" aria-label="${t('artists')}"><option value="">${t('all')}</option>${artistNames().map(a=>`<option ${a===filter[page]?'selected':''}>${esc(a)}</option>`).join('')}</select>`;
 const activeLive = () => lives.find(l => l.id === current);
 const roundName = r => r.name || t('defaultRound');
 const primaryStatus = l => ['paid','bought','won','applied'].find(k=>l.rounds.some(r=>r.status===k))
@@ -42,7 +43,15 @@ const cardTime = (l,where) => {
   const slots=artistSlots(l,filter[where]||'');
   return slots.length?slots.map(a=>a.artist+' '+a.appearanceTime).join(' / '):l.time?t('time')+' '+l.time:l.doors?t('doors')+' '+l.doors:'';
 };
-const card = (l, where) => `<article class="card"><button class="record" data-act="detail" ${idAttr(l)}><strong>${dots(l.artists,filter[page])}${esc(l.name)}</strong>${meta(where==='list'?dateShort(l.date):'', cardTime(l,where), l.venue, where==='list'?l.artists.join(' / '):'')}</button>${where==='today'?showButton(l)+(l.images.some(i=>i.kind==='timetable')?button(t('timetable'),'timetable','soft',idAttr(l)):''):where==='list'?`<span class="badge ${purchased(l)?'mint':''}">${t(l.notGoing?'notGoing':primaryStatus(l))}</span>`:''}</article>`;
+// Shared record surface for a show and its calendar ticket milestones.
+function recordCard(l, {metadata=[], status='', actions=''} = {}) {
+  return `<article class="card live-card"><button class="record" data-act="detail" ${idAttr(l)}><strong>${dots(l.artists,filter[page])}${esc(l.name)}</strong>${meta(...metadata)}</button>${status?`<span class="badge status-badge ${statusTone(status)}">${esc(t(status))}</span>`:''}${actions?`<div class="card-actions">${actions}</div>`:''}</article>`;
+}
+const card = (l, where) => recordCard(l, {
+  metadata:[where==='list'?dateShort(l.date):'',cardTime(l,where),l.venue,where==='list'?l.artists.join(' / '):''],
+  status:where==='list'?(l.notGoing?'notGoing':primaryStatus(l)):'',
+  actions:where==='today'?showButton(l)+(l.images.some(i=>i.kind==='timetable')?button(t('timetable'),'timetable','soft',idAttr(l)):''):''
+});
 const heading = (name, sub='') => `<h1>${esc(name)}</h1>${sub?meta(sub):''}`;
 const listCards = (items,where) => items.length ? items.map(l=>card(l,where)).join('') : empty('none');
 const actionMap = {lotteryStart:[['markApplied','applied']],sale:[['markBought','bought']],saleEnd:[['markBought','bought']],deadline:[['markApplied','applied']],payment:[['markPaid','paid']],result:[['markWon','won'],['markLost','lost']]};
@@ -56,7 +65,7 @@ function task(r,top=false) {
     !(key==='deadline' && round.lotteryStart && label==='deadline' && instant(round.lotteryStart)>Date.now()))
     .map(([name,status])=>button(t(name),'status','soft',attrs+' data-status="'+status+'"')).join('')
     : button(t('markPicked'),'pickup','soft',attrs);
-  return `<article class="${top?'urgent':'task card'}">${top?`<div class="eyebrow">${t('urgent')}</div>`:''}
+  return `<article class="task card ${top?'priority-task':''} ${r.group===0?'overdue-task':''}">${top?`<div class="eyebrow">${t('urgent')}</div>`:''}
     <h3>${r.group===0?t('overdue')+' · ':''}${t(label)}</h3>
     ${meta(dateShort(r.at.slice(0,10)),r.at.slice(11),'JST')}
     ${dots(live.artists)}${button(live.name,'detail','task-name',idAttr(live))}
@@ -73,14 +82,16 @@ function anniversaryReminders(date) {
   return `<section><h2>${t('anniversaries')}</h2><div class="actions">${due.map(a=>button(a.name,'anniversary-today','soft',`data-id="${esc(a.id)}"`)).join('')}</div></section>`;
 }
 function today(now) {
-  const date=jstDate(now), tasks=reminders(lives,now);
+  const date=jstDate(now), tasks=dashboardReminders(reminders(lives,now),expanded);
   const shows=lives.filter(l=>l.date===date&&!archived(l,now)).sort(byShow);
-  const extra = tasks.slice(1);
-  return heading(t('today'),dateLabel(date,{month:'long',day:'numeric',weekday:'long'})+' · JST') +
-    `<section>${tasks.length?task(tasks[0],true):empty('noTask')}
-    ${extra.length?button((expanded?t('fewer'):t('more'))+' · '+extra.length,'expand','text'):''}</section>
-    <section><h2>${t('next')}</h2>${(expanded?extra:extra.filter(r=>r.group===2)).map(r=>task(r)).join('') || empty('noTask')}</section>
-    <section><h2>${t('todayShows')}</h2>${listCards(shows,'today')}</section>${anniversaryReminders(date)}`;
+  return heading(t('today'),dateLabel(date,{month:'long',day:'numeric',weekday:'long'})+' · JST')+
+    `<section aria-labelledby="due-heading"><h2 id="due-heading">${t('dueToday')}</h2>
+    ${tasks.priority?task(tasks.priority,true)+tasks.due.map(r=>task(r)).join(''):empty('noTask')}</section>
+    <section><h2>${t('todayShows')}</h2>${listCards(shows,'today')}</section>
+    <section aria-labelledby="upcoming-heading"><h2 id="upcoming-heading">${t('next')}</h2>
+    <div id="upcoming-reminders">${tasks.upcoming.map(r=>task(r)).join('')||empty('noUpcoming')}</div>
+    ${tasks.hiddenUpcoming?button((expanded?t('fewer'):t('more'))+' · '+tasks.hiddenUpcoming,'expand','text',`aria-expanded="${expanded}" aria-controls="upcoming-reminders"`):''}</section>`+
+    anniversaryReminders(date);
 }
 function calendar() {
   const first=new Date(month+'-01T00:00Z'), offset=(first.getUTCDay()+6)%7;
@@ -104,7 +115,7 @@ function calendar() {
     const rows=entries.filter(e=>e.date===selected);
     if(!rows.length) return '';
     return `<h3 class="day-label ${type}">${t(type)} · ${rows.length}</h3>`+
-      rows.map(({l,k,time,round})=>k?`<article class="card"><button class="record" data-act="detail" ${idAttr(l)}><strong>${dots(l.artists,filter[page])}${esc(l.name)}</strong>${meta(time,t(k),round?roundName(round):'')}</button></article>`:card(l,'calendar')).join('');
+      rows.map(({l,k,time,round})=>k?recordCard(l,{metadata:[time,t(k),round?roundName(round):'']}):card(l,'calendar')).join('');
   }
   const detail=group('showDays',shows)+group('ticketDays',tickets);
   return `<div class="month-head">${heading(dateLabel(month+'-01',{year:'numeric',month:'long'}))}
@@ -116,11 +127,14 @@ function calendar() {
   ${detail||empty('none')}</section>`;
 }
 function myList(now) {
-  return heading(t('list'))+`<input id="search" type="search" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(search)}">
+  return heading(t('list'))+`<div class="list-filters"><input id="search" type="search" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(search)}">
   <div class="seg">${button(t('active'),'active',!history?'chosen':'',`aria-pressed="${!history}"`)}${button(t('history'),'history',history?'chosen':'',`aria-pressed="${history}"`)}</div>
-  ${artistFilter()}<section id="results">${results(now)}</section>`;
+  ${artistFilter()}</div><section id="results">${results(now)}</section>`;
 }
-const results = now => listCards(lives.filter(l=>archived(l,now)===history&&matches(l,filter.list,search)).sort((a,b)=>history?byShow(b,a,filter.list):byShow(a,b,filter.list)),'list');
+function results(now) {
+  const items=lives.filter(l=>archived(l,now)===history&&matches(l,filter.list,search)).sort((a,b)=>history?byShow(b,a,filter.list):byShow(a,b,filter.list));
+  return !items.length&&(filter.list||search.trim())?empty('noMatches'):listCards(items,'list');
+}
 const fields = ['name','date','announcement','time','doors','end','venue','price','admissionPerk','saleLinkText','salePeriodText','official',...pickupNodes,'pickupUrl','notes'];
 function field(k, val='', required=false, label=k) {
   const base=k.replace(/-\d+$/,'');
@@ -353,7 +367,7 @@ function render() {
   <header>${view?button('‹ '+t('back'),'back','text'):'<span class="wordmark">OSHI TICKET <i>推しチケ</i></span>'}
   <div class="header-end"><span class="jst">JST</span>${!view?button('⚙','settings','icon',`aria-label="${t('settings')}" title="${t('settings')}"`):''}</div></header>
   <main>${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
-  ${view?'':`<footer><div class="add-row">${button('＋ '+t('add'),'add','primary')}</div><nav>${['today','calendar','list','memories'].map(k=>button(t(k),'nav',k===page?'chosen':'',`data-key="${k}" ${k===page?'aria-current="page"':''}`)).join('')}</nav></footer>`}</div>`;
+  ${view?'':`<footer><div class="add-row">${button('＋ '+t('add'),'add','primary')}</div><nav aria-label="${esc(t('mainNav'))}">${['today','calendar','list','memories'].map(k=>button(t(k),'nav',k===page?'chosen':'',`data-key="${k}" ${k===page?'aria-current="page"':''}`)).join('')}</nav></footer>`}</div>`;
   memory.drawRecap();
   memory.drawAnniversary();
 }
@@ -468,7 +482,7 @@ root.addEventListener('click',event=>{
     case 'day': selected=date; render(); break;
     case 'mode': mode=key; render(); break;
     case 'active': case 'history': history=act==='history'; render(); break;
-    case 'expand': expanded=!expanded; render(); break;
+    case 'expand': expanded=!expanded; render(); root.querySelector('[data-act="expand"]')?.focus({preventScroll:true}); break;
     case 'status': run(async()=>{await changeRound(lives.find(l=>l.id===id),round,{status}); render();}); break;
     case 'export': {
       const url=URL.createObjectURL(new Blob([encode(lives,memories)],{type:'application/json'}));
@@ -542,8 +556,8 @@ root.addEventListener('submit',e=>{
 root.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='copy-source'){root.querySelector('[data-act="copy-live"]').disabled=!el.value;root.querySelector('#copy-result').textContent='';}
-  if(el.id==='artist-filter'){filter[page]=el.value;render();}
-  if(el.id==='language'){lang=el.value;localStorage.setItem('oshi-lang',lang);render();}
+  if(el.id==='artist-filter'){filter[page]=el.value;render();root.querySelector('#artist-filter')?.focus({preventScroll:true});}
+  if(el.id==='language'){lang=resolveLocale(el.value,[]);localStorage.setItem('oshi-lang',lang);render();root.querySelector('#language')?.focus({preventScroll:true});}
   if(el.id==='detail-status') run(async()=>{await changeRound(activeLive(),activeLive().rounds[0].id,{status:el.value});render();});
   if(['images','timetable-images'].includes(el.id)&&el.files.length) run(async()=>{
     const l=activeLive(), kind=el.id==='timetable-images'?'timetable':document.querySelector('#image-kind').value;
