@@ -132,7 +132,7 @@ const words = {
   doors:['开场（入场）','開場時刻','Doors open'],
   pasteAnnouncement:['粘贴公告','告知文を貼り付ける','Paste announcement'],
   pasteIntro:['自动识别日期、会场、售票时间及推し标签。','日程・会場・発売日時・推しタグを自動認識します。','Detect dates, venues, ticket sales and artist tags.'],
-  pasteExample:['2027年2月16日\n『公演名』\n会場：○○\n#VVSiS #ビビシス','2027年2月16日\n『公演名』\n会場：○○\n#VVSiS #ビビシス','2027/2/16\nShow title\nVenue: ○○\n#VVSiS #ビビシス'],
+  pasteExample:['2027年2月16日\n『公演名』\n会場：○○\n#グループ名','2027年2月16日\n『公演名』\n会場：○○\n#グループ名','2027/2/16\nShow title\nVenue: ○○\n#グループ名'],
   detectedTags:['识别到推し标签：','認識した推しタグ：','Detected artist tags:'],
   noDetectedTags:['未识别到推し，请手动添加。','推しを認識できませんでした。手動で追加してください。','No artist detected. Add one manually.'],
   artistTagsEdit:['推し标签（每行一个，可编辑）','推しタグ（1行に1組・編集可）','Artist tags (one per line, editable)'],
