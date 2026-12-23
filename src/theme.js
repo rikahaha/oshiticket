@@ -10,7 +10,7 @@ export function createThemeController({storage,media,root,meta}) {
     const theme=effectiveTheme(mode,!!media?.matches);
     root.setAttribute('data-app-theme',theme);
     root.setAttribute('data-theme-mode',mode);
-    meta?.setAttribute('content',theme==='dark'?'#191622':'#f5f1fa');
+    meta?.setAttribute('content',theme==='dark'?'#17151c':'#f7f6fa');
   }
   function set(value) {
     mode=resolveThemeMode(value);

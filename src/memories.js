@@ -1,5 +1,6 @@
+import {validateOrganizer} from './organizer.js?v=organizer1';
 import {validTheme} from './paper.js?v=ink1';
-import {validateColors,valid as validColor} from './colors.js?v=ink1';
+import {validateColors,valid as validColor} from './colors.js?v=organizer1';
 export const categories = ['cheki','concertPhoto','fanPhoto'];
 export const reminderOptions = ['none','sameDay','dayBefore'];
 export const emptyMemories = () => ({photos:[],anniversaries:[]});
@@ -9,6 +10,7 @@ const isImage = src => typeof src==='string' && /^data:image\/(?:jpeg|png|gif|we
 export function validateMemories(data) {
   if (!Array.isArray(data?.photos)||!Array.isArray(data?.anniversaries)) throw Error('memories');
   validateColors(data.oshiColors);
+  validateOrganizer(data);
   const photos = new Set(), anniversaries = new Set();
   for (const p of data.photos) {
     if (!p || typeof p.id!=='string'||!p.id||photos.has(p.id)||!validMemoryDate(p.date)||

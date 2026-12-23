@@ -1,4 +1,5 @@
-import {emptyMemories,validateMemories} from './memories.js?v=ink1';
+import {validateTicketAccess} from './organizer.js?v=organizer1';
+import {emptyMemories,validateMemories} from './memories.js?v=organizer1';
 import {statuses,methods,nodes,pickupNodes,roundFields,upgrade} from './domain.js?v=ink1';
 const database = new Promise((resolve,reject) => {
   const open = indexedDB.open('oshi-ticket',1);
@@ -66,6 +67,7 @@ export function decodeBackup(text) {
         roundIds.add(r.id);
       }
     }
+    validateTicketAccess(l.ticketAccess);
     ids.add(l.id);
   }
   return {includesMemories:data.memories!==undefined,lives:data.lives.map(l=>upgrade(l)),memories:data.memories===undefined?emptyMemories():validateMemories(data.memories)};

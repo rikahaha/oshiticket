@@ -1,11 +1,11 @@
 import {exportPng} from './png-export.js?v=png1';
-import {colorsFor,marks,palette} from './colors.js?v=ui3';
-import {categories, reminderOptions, validMemoryDate, shiftMonth, groupMemories, summaryDays, chooseCover, removeMemory, validateMemories,anniversaryOccurs,nextAnniversary,calendarDayDifference} from './memories.js?v=ink1';
+import {colorsFor,marks,palette} from './colors.js?v=organizer1';
+import {categories, reminderOptions, validMemoryDate, shiftMonth, groupMemories, summaryDays, chooseCover, removeMemory, validateMemories,anniversaryOccurs,nextAnniversary,calendarDayDifference} from './memories.js?v=organizer1';
 import {jstDate} from './domain.js?v=ink1';
 import {paperThemes,paperFor} from './paper.js?v=ink1';
-import {monthGrid,recapLayout,paintRecap} from './recap.js?v=ink1';
-import {dataURL} from './storage.js?v=ink1';
-import {button,inputField,selectField,emptyState,weekdays as weekLabels,weekRow} from './ui.js?v=ui5';
+import {monthGrid,recapLayout,paintRecap} from './recap.js?v=organizer1';
+import {dataURL} from './storage.js?v=organizer1';
+import {button,inputField,selectField,emptyState,weekdays as weekLabels,weekRow} from './ui.js?v=organizer1';
 
 export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawScreen,run,onExit}) {
   let month=jstDate().slice(0,7), day=jstDate(), artist='', screen='', seed, editing;
@@ -548,6 +548,10 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     }
     repaint();
   });
+  function startForArtist(name,id) {
+    start();artist=name;
+    if(id){openAnniversary(id);embedded=true;embeddedRoot=screen;}
+  }
   function startAnniversary(live) {
     start();
     editing={photoId:'',liveId:live.id,name:'',date:live.date,yearly:true,reminder:'none'};
@@ -559,5 +563,5 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     else if(['anniversary-details','anniversaries'].includes(screen)) repaint();
     else if(screen.startsWith('anniversary-')) drawAnniversary();
   }
-  return {render,start,startAnniversary,drawAnniversary,drawRecap,openAnniversary,refreshDate,hasBack,isFocusedPreview,navigationKey,canOpenSettings};
+  return {render,start,startForArtist,startAnniversary,drawAnniversary,drawRecap,openAnniversary,refreshDate,hasBack,isFocusedPreview,navigationKey,canOpenSettings};
 }

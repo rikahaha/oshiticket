@@ -1,0 +1,80 @@
+import {esc,button,inputField,selectField,emptyState,meta} from './ui.js?v=organizer1';
+import {platformSuggestions,ticketAccess,webUrl,profiles,memoItems,memoCategories,sortMemos} from './organizer.js?v=organizer1';
+
+const act=(label,action,value='',cls='soft',attrs='')=>button(label,cls,`data-act="${esc(action)}" data-value="${esc(value)}" ${attrs}`);
+const submit=t=>`<button type="submit" class="primary wide">${esc(t('saveChanges'))}</button>`;
+const title=name=>`<h1>${esc(name)}</h1>`;
+const field=(t,name,value='',options={})=>inputField({name,label:t(name),value,...options});
+const tags=values=>values.length?`<div class="tag-row">${values.map(v=>`<span class="badge">${esc(v)}</span>`).join('')}</div>`:'';
+const photo=(src,cls='')=>`<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
+const external=(url,label,cls='soft')=>webUrl(url)?`<a class="button ${cls}" href="${esc(webUrl(url))}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:'';
+const upload=(t,name,multiple=false)=>`<label>${esc(t(name))}<input type="file" name="${name}" accept="image/jpeg,image/png,image/gif,image/webp,image/avif,image/bmp,image/heic,image/heif" ${multiple?'multiple':''}></label>`;
+export function ticketEditor(l,t,knownPlatforms) {
+ const a=ticketAccess(l);
+ return title(t('editAccess'))+meta(l.name)+`<form id="access-form">
+ ${field(t,'platformTags',a.platforms.join(', '))}
+ <div class="chips platform-options">${[...new Set([...platformSuggestions,...knownPlatforms])].map(p=>act(p,'platform-tag',p,'soft')).join('')}</div>
+ ${field(t,'ticketLink',a.url,{type:'url'})}${field(t,'appName',a.app)}
+ ${field(t,'appLink',a.appUrl,{type:'url'})}<small>${esc(t('appLinkHelp'))}</small>
+ ${field(t,'entryNumber',a.number)}${field(t,'entryNotes',a.instructions,{multiline:true,attrs:'rows="3"'})}
+ ${upload(t,'ticketImages',true)}${l.images.some(i=>i.kind==='ticket')?`<small>${esc(t('keepTicketImages'))}</small>`:''}
+ ${submit(t)}</form>`;
+}
+export function accessActions(l,t,showButton) {
+ const a=ticketAccess(l);
+ return (l.images.some(i=>i.kind==='ticket')?showButton:'')+external(a.url,t('openTicketLink'),'primary')+
+  external(a.appUrl,a.app||t('openApp'),'soft')+(!a.appUrl&&a.app?`<span class="access-app">${esc(t('useApp'))}: <strong>${esc(a.app)}</strong></span>`:'');
+}
+export function walletCard(l,t,{dateLabel,status,showButton,editButton,detailButton}) {
+ const a=ticketAccess(l);
+ return `<article class="wallet-card"><div class="wallet-top">${tags(a.platforms)}${status}</div>
+ <div class="wallet-title">${detailButton}${meta(dateLabel(l.date,{month:'short',day:'numeric',weekday:'short'}),l.time,l.venue)}</div>
+ ${a.number?`<div class="entry-number"><small>${esc(t('entryNumber'))}</small><strong>${esc(a.number)}</strong></div>`:''}
+ ${a.instructions?`<p class="notes">${esc(a.instructions)}</p>`:''}
+ <div class="actions wallet-actions">${accessActions(l,t,showButton)}${editButton}</div></article>`;
+}
+export function profileCard(name,data,lives,t,open) {
+ const p=profiles(data).find(p=>p.name===name);
+ const avatar=p?.avatar||data.photos.find(p=>p.artists.includes(name))?.src;
+ return `<article class="oshi-card"><button type="button" class="oshi-profile-link" data-act="oshi-open" data-value="${esc(name)}">${avatar?photo(avatar,'oshi-avatar'):`<span class="oshi-avatar avatar-fallback">${esc([...name][0]||'♡')}</span>`}
+ <span><strong>${esc(name)}</strong>${meta(lives.filter(l=>l.artists.includes(name)).length+' '+t('liveTab'),memoItems(data).filter(m=>m.artist===name).length+' '+t('memoTab'))}</span><span aria-hidden="true">›</span></button></article>`;
+}
+export function profileEditor(name,data,t) {
+ const p=profiles(data).find(p=>p.name===name);
+ return title(t(name?'editProfile':'newProfile'))+`<form id="profile-form">
+ ${field(t,'profileName',name,{required:true,attrs:name?'readonly':''})}
+ ${field(t,'oshiSince',p?.since||'',{type:'date'})}${field(t,'profileBio',p?.bio||'',{multiline:true,attrs:'rows="3"'})}
+ ${p?.avatar?photo(p.avatar,'oshi-avatar'):''}${upload(t,'profilePhoto')}
+ ${p?.avatar?`<label class="memory-check"><input type="checkbox" name="removeAvatar"> ${esc(t('remove'))}</label>`:''}
+ ${submit(t)}</form>`;
+}
+export function memoCard(m,t,{showArtist=false}={}) {
+ return `<article class="memo-card"><button type="button" class="memo-summary" data-act="memo-open" data-value="${esc(m.id)}">
+ ${m.images[0]?photo(m.images[0],'memo-thumb'):''}<span class="memo-copy">${meta(m.date,showArtist?m.artist:'',m.customCategory||t(m.category))}
+ <strong>${m.pinned?'★ ':''}${esc(m.title)}</strong>${m.body?`<span class="memo-excerpt">${esc(m.body)}</span>`:''}</span><span aria-hidden="true">›</span></button>
+ ${tags(m.tags)}${m.category==='talk'?act(t(m.done?'reopenTalk':'completeTalk'),'memo-toggle',m.id,'soft','aria-pressed="'+m.done+'"'):''}</article>`;
+}
+export function memoTimeline(data,t,filter=()=>true) {
+ const items=memoItems(data).filter(filter).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+ return items.length?items.map(m=>memoCard(m,t,{showArtist:true})).join(''):emptyState(t('noMemos'));
+}
+export function memoEditor(m,artist,lives,t,today,liveId='',allMemos=[]) {
+ return title(t(m?'editMemo':'newMemo'))+meta(artist)+`<form id="memo-form">
+ ${field(t,'memoTitle',m?.title||'',{required:true})}${field(t,'memoDate',m?.date||today,{type:'date',required:true})}
+ ${selectField({name:'category',label:t('memoCategory'),keys:memoCategories,value:m?.category||'conversation',localize:t})}
+ ${field(t,'customCategory',m?.customCategory||'',{attrs:'list="memo-categories"'})}<datalist id="memo-categories">${[...new Set(allMemos.map(m=>m.customCategory).filter(Boolean))].map(cat=>`<option value="${esc(cat)}"></option>`).join('')}</datalist>
+ ${field(t,'memoBody',m?.body||'',{multiline:true,attrs:'rows="6"'})}
+ ${field(t,'memoTags',m?.tags.join(', ')||'')}${field(t,'memoLink',m?.url||'',{type:'url'})}
+ ${selectField({name:'liveId',label:t('relatedLive'),keys:['',...lives.map(l=>l.id)],value:m?.liveId||liveId,localize:id=>id?lives.find(l=>l.id===id)?.name||id:t('noRelatedLive')})}
+ ${m?.images.length?`<div class="memo-images">${m.images.map((src,i)=>`<label>${photo(src)}<input type="checkbox" name="removeImage" value="${i}"> ${esc(t('remove'))}</label>`).join('')}</div>`:''}
+ ${upload(t,'memoImages',true)}<label class="memory-check"><input type="checkbox" name="pinned" ${m?.pinned?'checked':''}> ${esc(t('pinMemo'))}</label>
+ ${submit(t)}</form>`;
+}
+export function memoDetail(m,t,lives) {
+ if(!m) return emptyState(t('noMemos'));
+ const l=lives.find(l=>l.id===m.liveId);
+ return title(m.title)+meta(m.artist,m.date,m.customCategory||t(m.category))+tags(m.tags)+
+ `<p class="notes memo-body">${esc(m.body)}</p><div class="memo-gallery">${m.images.map(src=>photo(src)).join('')}</div>
+ <div class="actions">${external(m.url,t('memoLink'))}${l?meta(t('relatedLive'),l.name):''}</div>
+ <div class="actions">${act(t('editMemo'),'memo-edit',m.id)}${m.category==='talk'?act(t(m.done?'reopenTalk':'completeTalk'),'memo-toggle',m.id):''}${act(t('remove'),'memo-delete',m.id,'danger')}</div>`;
+}

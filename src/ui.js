@@ -35,7 +35,7 @@ export function navigationHeader({mode='root',backLabel,backTarget='app',setting
   const back=mode!=='root';
   const attrs=backTarget==='memory'?'data-memory="back"':'data-act="back"';
   return `<header class="navigation-header" data-navigation-mode="${esc(mode)}">
-    <div class="navigation-leading">${back?button('‹ '+backLabel,'text navigation-back',`${attrs} aria-label="${esc(backLabel)}"`):'<span class="wordmark">OSHI TICKET <i>推しチケ</i></span>'}</div>
+    <div class="navigation-leading">${back?button('‹ '+backLabel,'text navigation-back',`${attrs} aria-label="${esc(backLabel)}"`):'<span class="wordmark">oshi<span>ticket.</span></span>'}</div>
     <div class="header-end">${mode==='focus'?'':`<span class="jst">JST</span>${showSettings?button('⚙','icon',`data-act="settings" aria-label="${esc(settingsLabel)}" title="${esc(settingsLabel)}"`):''}`}</div>
   </header>`;
 }
@@ -53,4 +53,16 @@ export function createScrollMemory(limit=64) {
     },
     restore(key) {return positions.get(key)||0;}
   };
+}
+
+// Shared primary navigation uses a consistent, compact line icon vocabulary.
+const navPaths={
+ today:'<path d="M3 10 12 3l9 7v10H3z"/><path d="M9 20v-7h6v7"/>',
+ live:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-14 5h2m4 0h2"/>',
+ wallet:'<path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/><path d="M15 6v2m0 3v2m0 3v2"/>',
+ oshi:'<path d="M12 20 4 12C-1 5 8 1 12 7c4-6 13-2 8 5z"/>',
+ memories:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m3 17 6-5 4 4 3-3 5 5"/>'
+};
+export function primaryNavigation(items,selected,label) {
+ return `<nav aria-label="${esc(label)}" class="primary-nav">${items.map(({key,text,icon})=>`<button type="button" data-act="nav" data-key="${esc(key)}" class="${key===selected?'chosen':''}" ${key===selected?'aria-current="page"':''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${navPaths[icon]||''}</svg><span>${esc(text)}</span></button>`).join('')}</nav>`;
 }

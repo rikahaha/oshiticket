@@ -1,4 +1,4 @@
-import {captureFocus,restoreFocus} from './ui.js?v=ui3';
+import {captureFocus,restoreFocus} from './ui.js?v=organizer1';
 // The empty key is the fallback. Artist names remain user data, not CSS.
 export const palette = ['#EF476F','#FF883C','#FFCD38','#23B576','#00B4D8','#4375F5','#9755D9','#FF87C5','#FFFFFF','#272735'];
 export const valid = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);

@@ -1,4 +1,4 @@
-import {firstOf,shiftMonth} from './memories.js?v=ink1';
+import {firstOf,shiftMonth} from './memories.js?v=organizer1';
 import {paperFor} from './paper.js?v=ink1';
 export function monthGrid(month) {
   const first=firstOf(month),offset=(first.getUTCDay()+6)%7;
