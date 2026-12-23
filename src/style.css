@@ -27,14 +27,9 @@ button.chosen,.chosen{background:var(--lavender);color:var(--purple);font-weight
 .mint{background:#e1f4eb;color:#205d49}
 .text,.accent{color:var(--purple)}
 .icon{width:44px;padding:0;font-size:1.25rem}
-.urgent{background:#ffe7e3;color:#862d26;border-radius:22px;padding:17px;display:grid;gap:6px}
-.urgent small{color:#773c36}
-.urgent .soft{background:white;border-color:var(--line)}
 .actions{margin-top:9px}
-.urgent .actions>*{flex:1}
 .task-name,.record{text-align:left;padding:0;min-height:0;color:inherit;overflow-wrap:anywhere;border-radius:3px}
 .task-name{width:fit-content;min-height:44px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
-.task.card{display:block;padding:12px}
 .card{border:1px solid var(--line);border-radius:14px;padding:9px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .record{flex:1;min-width:0;min-height:44px}
 .record strong{display:block;font-weight:650}
@@ -212,3 +207,38 @@ nav {grid-template-columns:repeat(4,minmax(0,1fr))}
 
 .png-save-preview{display:block;width:100%;height:auto;border-radius:12px;margin-top:8px;user-select:auto;-webkit-touch-callout:default}
 #recap-save-preview{margin-top:12px}
+
+/* Ticket dashboard and shared show records. Preserve the diary styling and
+   existing artist-specific colors; use semantic status colors for ticket state. */
+:root{--priority-surface:#f2ebfc;--priority-ink:#493080;--overdue-surface:#fff0ed;--overdue-ink:#862d26;--attention-surface:#fff1dc;--attention-ink:#794700;--neutral-surface:#f0edf3;--neutral-ink:#625a6c}
+.task.card{display:grid;gap:4px;padding:14px;margin-bottom:10px}
+.task.priority-task{background:var(--priority-surface);color:var(--priority-ink);border-color:#d9c8f5;border-radius:16px;padding:16px}
+.task.overdue-task{background:var(--overdue-surface);color:var(--overdue-ink);border-color:#f5c8c0}
+.task .eyebrow{letter-spacing:.04em;font-weight:700}
+.task h3{font-size:1.12rem;overflow-wrap:anywhere}
+.task .task-name{min-height:44px;max-width:100%;text-decoration:none}
+.task .actions{margin-top:6px}
+.task .actions>*{min-width:0;overflow-wrap:anywhere;flex:1 1 auto}
+.task.priority-task small,.task.overdue-task small{color:inherit}
+.live-card{align-items:center;min-width:0;gap:10px;padding:12px;margin-bottom:9px;border-radius:12px}
+.live-card .record{min-width:0;align-self:stretch;display:grid;align-content:center;gap:3px;padding-block:2px}
+.live-card .record strong{font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
+.live-card .record small{line-height:1.5}
+.live-card .status-badge{max-width:40%;flex:0 1 auto;font-weight:650;text-align:center;line-height:1.35}
+.status-badge.pending{background:var(--lavender);color:var(--purple)}
+.status-badge.attention{background:var(--attention-surface);color:var(--attention-ink)}
+.status-badge.neutral{background:var(--neutral-surface);color:var(--neutral-ink)}
+.card-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0;justify-content:flex-end}
+.live-card:has(.card-actions){flex-wrap:wrap}
+.live-card:has(.card-actions) .record{flex:1 1 100%}
+.card-actions button{overflow-wrap:anywhere;flex:1 1 auto}
+.artist-filter{width:100%}
+.list-filters{display:grid;gap:8px;margin-top:14px}
+.list-filters .seg{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.list-filters .seg button{border:1px solid var(--line)}
+.list-filters .seg button[aria-pressed=true]{border-color:var(--purple)}
+#results{margin-top:14px}
+footer .add-row .primary{min-width:0;max-width:100%;font-size:.88rem}
+nav button{overflow-wrap:anywhere;line-height:1.2;min-height:44px}
+nav button[aria-current=page]{box-shadow:inset 0 -3px 0 var(--purple)}
+@media(max-width:360px){.live-card{gap:8px;padding:10px}.live-card .status-badge{max-width:42%;font-size:.72rem}nav button{font-size:.77rem}.seg [data-act=mode]{font-size:.8rem;padding-inline:3px}.month-head h1{font-size:1.55rem}.arrows .soft{padding-inline:8px}}
