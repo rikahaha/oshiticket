@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "mkdir -p dist/src && cp index.html dist/ && cp src/*.js src/style.css dist/src/",
+  "outputDirectory": "dist"
+}
