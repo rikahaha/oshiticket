@@ -4,14 +4,15 @@ import {memoryLabel} from './memory-labels.js?v=png1';
 import {emptyMemories,dueAnniversaries} from './memories.js?v=ink1';
 import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js?v=ink1';
 import {read,write,encode,decodeBackup,dataURL,imageData,readMemories,writeMemories,restore} from './storage.js?v=ink1';
-import {locales,translator} from './i18n.js?v=ink1';
-import {parseAnnouncements,validDate} from './announcement.js?v=names2';
+import {locales,translator} from './i18n.js?v=artisttags1';
+import {parseAnnouncements,validDate} from './announcement.js?v=artisttags1';
 const root = document.querySelector('#app');
 let lives = [], lang = localStorage.getItem('oshi-lang') || locales[0], page = 'today', view = '', current = '';
 let selected = jstDate(), month = selected.slice(0,7), mode = 'allDays', history = false;
 let currentRound = '';
 let filter = {calendar:'',list:''}, search = '', expanded = false, imageIndex = 0, backView = '', timetableBack = '', draftArtists = [], notice = '', busy = false;
 let memories=emptyMemories();
+let parsedDraftArtists=[];
 const t = key => memoryLabel(key,lang) ?? translator(lang)(key);
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button = (label, action, cls = '', attrs = '') => `<button type="button" class="${cls}" data-act="${esc(action)}" ${attrs}>${esc(label)}</button>`;
@@ -26,6 +27,7 @@ const dateLabel = (date, options) => new Intl.DateTimeFormat(lang,{...options,ti
 const dateShort = date => dateLabel(date,{month:'numeric',day:'numeric'});
 const dots = (artists,focus='')=>marks(colorsFor(memories.oshiColors,artists,focus));
 const artistNames = () => [...new Set(lives.flatMap(l => l.artists))].sort((a,b) => a.localeCompare(b,lang));
+const savedArtistNames = () => [...new Set([...artistNames(),...Object.keys(memories.oshiColors||{}),...memories.photos.flatMap(p=>p.artists||[])].filter(Boolean))];
 const artistFilter = () => `<select id="artist-filter" aria-label="${t('artists')}"><option value="">${t('all')}</option>${artistNames().map(a=>`<option ${a===filter[page]?'selected':''}>${esc(a)}</option>`).join('')}</select>`;
 const activeLive = () => lives.find(l => l.id === current);
 const roundName = r => r.name || t('defaultRound');
@@ -146,18 +148,21 @@ function copyIntoForm() {
     form.elements[key].value=live[key];
     form.elements[key].setCustomValidity('');
   }
-  draftArtists=[...live.artists];
+  draftArtists=[...live.artists]; parsedDraftArtists=[];
   document.querySelector('#artist-input').value='';
   document.querySelector('#chips').innerHTML=chips();
   if(live.venue) form.querySelector('details').open=true;
   document.querySelector('#copy-result').textContent=t('copiedLive');
 }
 const announcementPanel = () => `<section class="announcement">${button(t('pasteAnnouncement'),'toggle-announcement','soft','aria-expanded="false" aria-controls="announcement-panel"')}
-  <div id="announcement-panel" hidden><p class="muted">${t('pasteHint')}</p>
-  <label>${t('announcementText')}<textarea id="announcement-text" rows="5"></textarea></label>
+  <p class="muted">${t('pasteIntro')}</p><div id="announcement-panel" hidden><p class="muted">${t('pasteHint')}</p>
+  <label>${t('announcementText')}<textarea id="announcement-text" rows="6" placeholder="${esc(t('pasteExample'))}"></textarea></label>
   ${button(t('previewShows'),'parse-announcement','soft')}
   <p id="announcement-status" role="status"></p><div id="announcement-preview"></div></div></section>`;
 const appearanceFields = (parts,offset=0) => parts.map((a,j)=>{const i=j+offset;return `<div class="appearance-fields">${['artist','stage','appearanceTime','meetTime'].map(k=>field(k+'-'+i,a[k]||'',false,k)).join('')}</div>`;}).join('');
+const parsedTags = l => [...new Set(l.appearances.map(a=>a.artist))];
+const schedules = l => l.appearances.filter(a=>a.stage||a.appearanceTime||a.meetTime);
+const readTags = row => (row.querySelector('[name=artistTags]')?.value||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
 const readAppearances = container => [...container.querySelectorAll('.appearance-fields')].map((group,i)=>
   Object.fromEntries(['artist','stage','appearanceTime','meetTime'].map(k=>[k,group.querySelector('[name="'+k+'-'+i+'"]').value.trim()]))
 ).filter(a=>a.artist);
@@ -176,7 +181,7 @@ const parsingHints = l => [!l.date?'checkDate':'',l.inferredDate?'inferredDate':
 const importKeys = ['name','date','venue','doors','time','price','admissionPerk','announcement','saleUrl',...nodes,...pickupNodes,'saleLinkText','salePeriodText'];
 const sameShow = (a,b) => ['name','date','time','venue'].every(k=>a[k]===b[k]);
 function previewAnnouncements() {
-  const rows=parseAnnouncements(root.querySelector('#announcement-text').value).map(l=>{
+  const rows=parseAnnouncements(root.querySelector('#announcement-text').value,jstDate(),[...savedArtistNames(),...draftArtists.filter(a=>!parsedDraftArtists.includes(a))]).map(l=>{
     const [main,...extra]=l.saleRounds;
     return main?{...l,sale:main.sale,saleEnd:main.saleEnd,roundName:main.name,extraRounds:extra}:
       {...l,roundName:'',extraRounds:[]};
@@ -187,18 +192,20 @@ function previewAnnouncements() {
     const slot=form.querySelector('#parsed-info');
     slot.innerHTML=`<div class="parsed-hints">${parsingHints(l)}</div>${l.announcement?field('announcement',l.announcement):''}`;
     if(!form.querySelector('#appearances [data-manual]')) {
-      form.querySelector('#appearances').innerHTML=appearanceFields(l.appearances);
+      form.querySelector('#appearances').innerHTML=appearanceFields(schedules(l));
     }
     form.querySelector('#pasted-rounds').innerHTML=pastedRoundFields(l.extraRounds);
     for(const key of [...importKeys,'roundName']) {
       const el=form.elements[key];
       if(el && !el.dataset.manual) {el.value=l[key]||'';el.setCustomValidity('');}
     }
-    draftArtists=[...new Set([...draftArtists,...readAppearances(form).map(a=>a.artist)])];
+    draftArtists=draftArtists.filter(a=>!parsedDraftArtists.includes(a));
+    parsedDraftArtists=parsedTags(l).filter(a=>!draftArtists.includes(a));
+    draftArtists=[...new Set([...draftArtists,...parsedDraftArtists,...readAppearances(form).map(a=>a.artist)])];
     root.querySelector('#chips').innerHTML=chips();
     root.querySelector('#announcement-preview').replaceChildren();
     form.querySelector('details').open=true;
-    status.textContent=t('announcementFilled');
+    status.textContent=t('announcementFilled')+' '+(parsedTags(l).length?t('detectedTags')+' '+parsedTags(l).join(' · '):t('noDetectedTags'));
     return;
   }
   status.textContent=rows.length?t('showsFound').replace('{n}',rows.length):t('noShowsFound');
@@ -210,7 +217,10 @@ function previewAnnouncements() {
       ${duplicate?`<small>${t('duplicateShow')}</small>`:''}
       ${parsingHints(l)}
       ${importKeys.map(k=>field(k,l[k])).join('')}
-      ${appearanceFields(l.appearances)}
+      <label>${t('artistTagsEdit')}<textarea name="artistTags" rows="${Math.min(5,Math.max(2,parsedTags(l).length))}">${esc(parsedTags(l).join('\n'))}</textarea></label>
+      <small>${t('tagScheduleHint')}</small>
+      ${schedules(l).length?'<h3>'+t('artistSchedule')+'</h3>':''}
+      ${appearanceFields(schedules(l))}
       ${l.roundName?field('roundName',l.roundName):''}${pastedRoundFields(l.extraRounds)}
       </fieldset>`;
     }).join('')}
@@ -240,7 +250,7 @@ function saveAnnouncements(form) {
     const show=Object.fromEntries(fields.map(key=>[key,data[key]||'']));
     const appearances=readAppearances(row);
     additions.push({...show,id:crypto.randomUUID(),appearances,
-      artists:[...new Set(appearances.map(a=>a.artist))],images:[],pickedUp:false,notGoing:false,
+      artists:[...new Set([...readTags(row),...appearances.map(a=>a.artist)])],images:[],pickedUp:false,notGoing:false,
       rounds:[{...roundTemplate(),name:data.roundName||'',saleUrl:data.saleUrl,...Object.fromEntries(nodes.map(k=>[k,data[k]||'']))},
         ...extra.map(r=>({...roundTemplate(),...r,saleUrl:data.saleUrl}))]});
   }
@@ -253,9 +263,9 @@ function saveAnnouncements(form) {
   });
 }
 function form(l) {
-  draftArtists=[...(l?.artists || [])];
+  draftArtists=[...(l?.artists || [])]; parsedDraftArtists=[];
   const f=k=>field(k,l?.[k]??(k==='date'?(page==='calendar'?selected:jstDate()):''),['name','date'].includes(k));
-  const available = [...new Set([...artistNames(),...Object.keys(memories.oshiColors||{}).filter(Boolean)])];
+  const available = savedArtistNames();
   return heading(t(l?'edit':'add'),t('optional'))+(l?'':announcementPanel())+`<form id="live-form">
   ${l?'':copyPicker()}
   ${f('name')}${f('date')}
@@ -439,7 +449,18 @@ root.addEventListener('click',event=>{
     }
     case 'parse-announcement': previewAnnouncements(); break;
     case 'artist-add': addArtist(); break;
-    case 'artist-remove': draftArtists.splice(Number(index),1); document.querySelector('#chips').innerHTML=chips(); break;
+    case 'artist-remove': {
+      const name=draftArtists[Number(index)];
+      const form=root.querySelector('#live-form');
+      if(readAppearances(form).some(a=>a.artist===name&& (a.stage||a.appearanceTime||a.meetTime))) {
+        alert(t('tagScheduleHint'));break;
+      }
+      draftArtists.splice(Number(index),1);
+      parsedDraftArtists=parsedDraftArtists.filter(a=>a!==name);
+      for(const el of form.querySelectorAll('#appearances .appearance-fields input[name^="artist-"]'))
+        if(el.value.trim()===name) el.value='';
+      document.querySelector('#chips').innerHTML=chips(); break;
+    }
     case 'prev': case 'following': {
       const d=new Date(month+'-01T00:00Z'); d.setUTCMonth(d.getUTCMonth()+(act==='prev'?-1:1));
       selected=d.toISOString().slice(0,10); month=selected.slice(0,7); render(); break;
