@@ -1,28 +1,33 @@
-import {ticketAccess,hasTicketAccess,walletEligible,parseTags,webUrl,profiles,memoItems,sortMemos,organizerArtists,validateTicketAccess,validateOrganizer} from './organizer.js?v=organizer1';
-import {ticketEditor,walletCard,accessActions,profileCard,profileEditor,memoCard,memoTimeline,memoEditor,memoDetail} from './organizer-ui.js?v=organizer1';
+import {button,heading,idAttr} from './controls.js';
+import {imageSource,imageLoader} from './image-view.js';
+import {lives,memories,loadState,commit,update,changeRound,saveOrganizer,saveMemories,replaceAll,backup} from './state.js';
+import {calendar} from './calendar.js';
+import {home} from './home.js';
+import {organizerPages} from './organizer-pages.js';
+import {viewer,timetableView} from './viewers.js';
+import {storageMessage,report} from './errors.js';
+import {createScheduler} from './scheduler.js';
+import {ticketAccess,hasTicketAccess,parseTags,webUrl,profiles,memoItems,organizerArtists,validateTicketAccess} from './organizer.js?v=organizer1';
+import {ticketEditor,profileEditor,memoTimeline,memoEditor,memoDetail} from './organizer-ui.js?v=organizer1';
 import {colorsFor,marks,editColors} from './colors.js?v=organizer1';
-import {memoryUI} from './memory-ui.js?v=organizer1';
+import {memoryUI} from './memory-ui.js?v=storage4';
 import {memoryLabel} from './memory-labels.js?v=ui3';
-import {emptyMemories,dueAnniversaries} from './memories.js?v=organizer1';
-import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js?v=ink1';
-import {read,write,encode,decodeBackup,dataURL,imageData,readMemories,writeMemories,restore} from './storage.js?v=organizer1';
-import {locales,translator,resolveLocale} from './i18n.js?v=organizer1';
+import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,purchased,pending,jstDate,archived,matches,byShow,artistSlots,instant} from './domain.js?v=ink1';
+import {importBackup,dataURL,imageData} from './storage.js?v=storage4';
+import {locales,translator,resolveLocale} from './i18n.js?v=storage4';
 import {parseAnnouncements,validDate} from './announcement.js?v=artisttags1';
-import {dashboardReminders,statusTone} from './dashboard.js?v=ui2';
-import {monthGrid} from './recap.js?v=organizer1';
-import {esc,button as control,inputField,selectField,emptyState,meta,weekRow,captureFocus,restoreFocus,navigationHeader,createScrollMemory,primaryNavigation} from './ui.js?v=organizer1';
+import {statusTone} from './dashboard.js?v=ui2';
+import {esc,inputField,selectField,emptyState,meta,captureFocus,restoreFocus,navigationHeader,createScrollMemory,primaryNavigation} from './ui.js?v=organizer1';
 import {createThemeController,themeModes} from './theme.js?v=organizer1';
 const root = document.querySelector('#app');
 const theme=createThemeController({storage:localStorage,media:window.matchMedia?.('(prefers-color-scheme: dark)'),root:document.documentElement,meta:document.querySelector('meta[name=theme-color]')});
-let lives = [], lang = resolveLocale(localStorage.getItem('oshi-lang'),navigator.languages), page = 'today', view = '', current = '';
+let lang = resolveLocale(localStorage.getItem('oshi-lang'),navigator.languages), page = 'today', view = '', current = '';
 let selected = jstDate(), month = selected.slice(0,7), mode = 'allDays', history = false;
 let currentRound = '';
 let filter = {calendar:'',list:''}, search = '', expanded = false, imageIndex = 0, backView = '', timetableBack = '', draftArtists = [], notice = '', busy = false;
-let memories=emptyMemories();
 let walletMode='upcoming',liveTab='calendar',oshiName='',memoId='',memoReturn='',memoSeed='',memoArtistReturn='',memoFormBack='',accessReturn='',ticketSearch='';
 let parsedDraftArtists=[];
 const t = key => memoryLabel(key,lang) ?? translator(lang)(key);
-const button = (label, action, cls = '', attrs = '') => control(label,cls,`data-act="${esc(action)}" ${attrs}`);
 const link = (url,label,cls = 'soft') => {
   try {
     const u = new URL(url);
@@ -40,7 +45,6 @@ const activeLive = () => lives.find(l => l.id === current);
 const roundName = r => r.name || t('defaultRound');
 const primaryStatus = l => ['paid','bought','won','applied'].find(k=>l.rounds.some(r=>r.status===k))
   || (l.rounds.length===1?l.rounds[0].status:'waiting');
-const idAttr = l => `data-id="${esc(l.id)}"`;
 const empty = key => emptyState(t(key));
 const canShow = l => hasTicketAccess(l);
 const showButton = l => canShow(l) ? button(t('showTicket'),'ticket','mint',idAttr(l)) : '';
@@ -51,117 +55,19 @@ const cardTime = (l,where) => {
 // Shared record surface for a show and its calendar ticket milestones.
 function recordCard(l, {metadata=[], status='', actions=''} = {}) {
   const cover=l.images.find(i=>i.kind==='photo');
-  return `<article class="card live-card"><button class="record" data-act="detail" ${idAttr(l)}>${cover?`<img class="record-thumb" src="${esc(cover.src)}" alt="" loading="lazy">`: `<span class="record-date" aria-hidden="true"><small>${esc(dateLabel(l.date,{month:"short"}))}</small><b>${Number(l.date.slice(8))}</b></span>`}<span class="record-content"><strong>${dots(l.artists,filter[page])}${esc(l.name)}</strong>${meta(...metadata)}</span></button>${status?statusBadge(status):''}${actions?`<div class="card-actions">${actions}</div>`:''}</article>`;
+  return `<article class="card live-card"><button class="record" data-act="detail" ${idAttr(l)}>${cover?`<img class="record-thumb" ${imageSource(cover.src)} alt="" loading="lazy">`: `<span class="record-date" aria-hidden="true"><small>${esc(dateLabel(l.date,{month:"short"}))}</small><b>${Number(l.date.slice(8))}</b></span>`}<span class="record-content"><strong>${dots(l.artists,filter[page])}${esc(l.name)}</strong>${meta(...metadata)}</span></button>${status?statusBadge(status):''}${actions?`<div class="card-actions">${actions}</div>`:''}</article>`;
 }
 const card = (l, where) => recordCard(l, {
   metadata:[where==='list'?dateShort(l.date):'',cardTime(l,where),l.venue,where==='list'?l.artists.join(' / '):''],
   status:where==='list'?(l.notGoing?'notGoing':primaryStatus(l)):'',
   actions:where==='today'?showButton(l)+(l.images.some(i=>i.kind==='timetable')?button(t('timetable'),'timetable','soft',idAttr(l)):''):''
 });
-const heading = (name, sub='') => `<h1>${esc(name)}</h1>${sub?meta(sub):''}`;
 const listCards = (items,where) => items.length ? items.map(l=>card(l,where)).join('') : empty('none');
-const actionMap = {lotteryStart:[['markApplied','applied']],sale:[['markBought','bought']],saleEnd:[['markBought','bought']],deadline:[['markApplied','applied']],payment:[['markPaid','paid']],result:[['markWon','won'],['markLost','lost']]};
-function task(r,top=false) {
-  const {live,round,key,label}=r;
-  const url = !round ? live.pickupUrl || live.official
-    : key==='payment' ? round.paymentUrl || round.saleUrl : round.saleUrl || live.announcement;
-  const linkLabel = !round?'goPickup':key==='payment'?'goPay':'open';
-  const attrs = idAttr(live)+(round?' data-round="'+esc(round.id)+'"':'');
-  const actions = round ? (actionMap[key]||[]).filter(()=>!(key==='lotteryStart' && label==='openingSoon') &&
-    !(key==='deadline' && round.lotteryStart && label==='deadline' && instant(round.lotteryStart)>Date.now()))
-    .map(([name,status])=>button(t(name),'status','soft',attrs+' data-status="'+status+'"')).join('')
-    : button(t('markPicked'),'pickup','soft',attrs);
-  return `<article class="task card ${top?'priority-task':''} ${r.group===0?'overdue-task':''}">${top?`<div class="eyebrow">${t('urgent')}</div>`:''}
-    <h3>${r.group===0?t('overdue')+' · ':''}${t(label)}</h3>
-    ${meta(dateShort(r.at.slice(0,10)),r.at.slice(11),'JST')}
-    ${dots(live.artists)}${button(live.name,'detail','task-name',idAttr(live))}
-    ${round?meta(roundName(round),round.platform):''}
-    <div class="actions">${link(url,t(linkLabel),'primary')}${actions}</div></article>`;
-}
 const memory = memoryUI({
   root,t,esc,dateLabel,language:()=>lang,get:()=>memories,getLives:()=>lives,drawScreen:render,run,onExit:()=>navigate(page==='oshi'?'oshi-detail':'detail',true),
-  save:async next=>{await writeMemories(next);memories=next;}
+  save:saveMemories
 });
-function anniversaryReminders(date) {
-  const due=dueAnniversaries(memories.anniversaries,date);
-  if(!due.length) return '';
-  return `<section><h2>${t('anniversaries')}</h2><div class="actions">${due.map(a=>button(a.name,'anniversary-today','soft',`data-id="${esc(a.id)}"`)).join('')}</div></section>`;
-}
-function today(now) {
-  const date=jstDate(now), tasks=dashboardReminders(reminders(lives,now),expanded);
-  const shows=lives.filter(l=>l.date===date&&!archived(l,now)).sort(byShow);
-  return heading(t('today'),dateLabel(date,{month:'long',day:'numeric',weekday:'long'})+' · JST')+
-    `<section aria-labelledby="due-heading"><h2 id="due-heading">${t('dueToday')}</h2>
-    ${tasks.priority?task(tasks.priority,true)+tasks.due.map(r=>task(r)).join(''):empty('noTask')}</section>
-    <section><h2>${t('todayShows')}</h2>${listCards(shows,'today')}</section>${nextLive(now)}
-    <section aria-labelledby="upcoming-heading"><h2 id="upcoming-heading">${t('next')}</h2>
-    <div id="upcoming-reminders">${tasks.upcoming.map(r=>task(r)).join('')||empty('noUpcoming')}</div>
-    ${tasks.hiddenUpcoming?button((expanded?t('fewer'):t('more'))+' · '+tasks.hiddenUpcoming,'expand','text',`aria-expanded="${expanded}" aria-controls="upcoming-reminders"`):''}</section>`+
-    anniversaryReminders(date);
-}
-function nextLive(now) {
-  const next=lives.filter(l=>!archived(l,now)&&l.date>jstDate(now)).sort(byShow)[0];
-  if(!next)return '';
-  const days=Math.round((Date.parse(next.date)-Date.parse(jstDate(now)))/86400000);
-  const cover=next.images.find(i=>i.kind==='photo');
-  return `<section class="next-live"><h2>${t('nextLive')}</h2><div class="next-live-body">${cover?`<img src="${esc(cover.src)}" alt="" loading="lazy">`:''}<div><span class="countdown-label">${esc(t('daysLeft').replace('{n}',days))}</span>${button(next.name,'detail','next-title',idAttr(next))}${meta(dateShort(next.date),next.time,next.venue)}</div></div></section>`;
-}
 const liveSwitch=()=>`<div class="seg live-switch">${['calendar','list'].map(k=>button(t(k),'live-switch',page===k?'chosen':'',`data-key="${k}" aria-pressed="${page===k}"`)).join('')}</div>`;
-function wallet(now) {
-  const eligible=lives.filter(walletEligible);
-  const q=ticketSearch.trim().toLowerCase();
-  const rows=eligible.filter(l=>walletMode==='all'||(walletMode==='past')===archived(l,now)).filter(l=>!q||[l.name,l.venue,...l.artists,...ticketAccess(l).platforms].some(x=>String(x).toLowerCase().includes(q))).sort((a,b)=>walletMode==='past'?byShow(b,a):Number(archived(a,now))-Number(archived(b,now))||byShow(a,b));
-  const card=l=>walletCard(l,t,{dateLabel,status:statusBadge(l.notGoing?'notGoing':primaryStatus(l)),showButton:showButton(l),editButton:button(t('editAccess'),'access-edit','soft',idAttr(l)),detailButton:button(l.name,'detail','wallet-title-button',idAttr(l))});
-  return heading(t('walletTab'))+`<div class="actions">${button(t('addTicket'),'wallet-add','primary')}</div><div class="seg wallet-switch">${['upcoming','all','past'].map(k=>button(t('wallet'+k[0].toUpperCase()+k.slice(1)),'wallet-filter',walletMode===k?'chosen':'',`data-key="${k}" aria-pressed="${walletMode===k}"`)).join('')}</div>
-  <input id="wallet-search" type="search" value="${esc(ticketSearch)}" placeholder="${esc(t('search'))}" aria-label="${esc(t('search'))}"><section id="wallet-results">${rows.length?rows.map((l,i)=>(l.date===jstDate(now)&&(i===0||rows[i-1].date!==l.date)?'<h2>'+t('ticketToday')+'</h2>':'')+card(l)).join(''):empty('noWallet')}</section>`;
-}
-function walletAdd() {
-  return heading(t('chooseTicketLive'))+(lives.length?lives.slice().sort(byShow).map(l=>`<article class="card"><div><strong>${esc(l.name)}</strong>${meta(dateShort(l.date),l.venue)}</div>${button(t('addTicket'),'access-edit','soft',idAttr(l))}</article>`).join(''):empty('noTicketLive'));
-}
-function oshiList() {
- return heading(t('oshiTab'))+`<div class="actions">${button(t('newProfile'),'profile-new','primary')}${button(t('oshi'),'oshi','soft')}</div><section>${savedArtistNames().sort((a,b)=>a.localeCompare(b,lang)).map(name=>profileCard(name,memories,lives,t)).join('')||empty('noOshi')}</section>`;
-}
-function oshiDetail() {
- const p=profiles(memories).find(p=>p.name===oshiName),items=memoItems(memories).filter(m=>m.artist===oshiName);
- const photos=memories.photos.filter(p=>p.artists.includes(oshiName)),avatar=p?.avatar||photos[0]?.src;
- const anniversaries=memories.anniversaries.filter(a=>lives.some(l=>l.id===a.liveId&&l.artists.includes(oshiName))||photos.some(p=>p.id===a.photoId));
- return `<div class="profile-hero">${avatar?`<img class="oshi-avatar" src="${esc(avatar)}" alt="">`:`<span class="oshi-avatar avatar-fallback">${esc([...oshiName][0]||'♡')}</span>`}<div>${heading(oshiName)}${p?.since?meta(t('fanDays').replace('{n}',Math.max(0,Math.round((Date.parse(jstDate())-Date.parse(p.since))/86400000)))):''}</div></div>
- <p class="notes">${esc(p?.bio||'')}</p><div class="profile-stats"><div><strong>${lives.filter(l=>l.artists.includes(oshiName)&&archived(l,Date.now())&&!l.notGoing).length}</strong><small>${t('liveTab')}</small></div><div><strong>${memories.photos.filter(p=>p.artists.includes(oshiName)).length}</strong><small>${t('memoryPhotos')}</small></div><div><strong>${items.length}</strong><small>${t('memoTab')}</small></div></div>
- <div class="actions">${button(t('newMemo'),'memo-new','primary')}${button(t('editProfile'),'profile-edit','soft')}${button(t('oshi'),'oshi','soft')}</div>${photos.length?`<section><h2>${t('memories')}</h2><button type="button" class="oshi-gallery" data-act="oshi-memory" aria-label="${esc(t('memories'))}">${photos.slice(-3).map(p=>`<img src="${esc(p.src)}" alt="" loading="lazy">`).join('')}</button></section>`:''}${anniversaries.length?`<section><h2>${t('anniversaries')}</h2>${anniversaries.map(a=>button(a.name,'oshi-anniversary','soft wide',`data-id="${esc(a.id)}"`)).join('')}</section>`:''}<section><h2>${t('memoTab')}</h2>${sortMemos(items).map(m=>memoCard(m,t)).join('')||empty('noMemos')}</section>`;
-}
-function memoArtistPicker() {
- return heading(t('memoArtist'))+savedArtistNames().map(a=>button(a,'memo-artist','soft wide',`data-value="${esc(a)}"`)).join('')+(!savedArtistNames().length?empty('noOshi'):'');
-}
-function calendar() {
-  const {days:monthDays}=monthGrid(month), offset=monthDays[0].cell;
-  const items=lives.filter(l=>matches(l,filter.calendar)).sort((a,b)=>byShow(a,b,filter.calendar));
-  const shows=mode==='ticketDays'?[]:items.map(l=>({l,date:l.date}));
-  const tickets=mode==='showDays'?[]:
-    items.flatMap(l=>ticketDates(l).map(({key:k,at,round})=>({l,k,round,date:at.slice(0,10),time:at.slice(11)}))).sort((a,b)=>a.time.localeCompare(b.time));
-  const days=monthDays.map(({date,number})=>{
-    const types=[];
-    if(shows.some(e=>e.date===date)) types.push('showDays');
-    if(tickets.some(e=>e.date===date)) types.push('ticketDays');
-    const label=[dateLabel(date,{dateStyle:'full'}),...types.map(k=>t(k))].join(' · ');
-    const dots=types.map(k=>`<i class="${k}"></i>`).join('');
-    const cover=shows.find(e=>e.date===date&&e.l.images.some(i=>i.kind==='photo'))?.l.images.find(i=>i.kind==='photo');
-    return `<button type="button" data-act="day" class="${date===selected?'selected ':''}${types.length?'marked':''}" data-date="${date}" aria-label="${esc(label)}" aria-pressed="${date===selected}">${cover?`<img class="calendar-thumbnail" src="${esc(cover.src)}" alt="" loading="lazy">`:''}<span class="calendar-day-number">${number}</span><span class="day-types" aria-hidden="true">${dots}</span></button>`;
-  }).join('');
-  function group(type,entries) {
-    const rows=entries.filter(e=>e.date===selected);
-    if(!rows.length) return '';
-    return `<h3 class="day-label ${type}">${t(type)} · ${rows.length}</h3>`+
-      rows.map(({l,k,time,round})=>k?recordCard(l,{metadata:[time,t(k),round?roundName(round):'']}):card(l,'calendar')).join('');
-  }
-  const detail=group('showDays',shows)+group('ticketDays',tickets);
-  return liveSwitch()+`<div class="month-head">${heading(dateLabel(month+'-01',{year:'numeric',month:'long'}))}
-  <div class="arrows">${button('‹','prev','soft',`aria-label="${t('prev')}"`)}${button('›','following','soft',`aria-label="${t('following')}"`)}</div></div>
-  <div class="seg">${['allDays','showDays','ticketDays'].map(k=>button(t(k),'mode',mode===k?'chosen':'',`data-key="${k}" aria-pressed="${mode===k}"`)).join('')}</div>
-  ${artistFilter()}${weekRow(dateLabel)}
-  <div class="grid">${'<span></span>'.repeat(offset)}${days}</div>
-  <section><h2 class="accent">${dateShort(selected)} · ${t('selected')}</h2>
-  ${detail||empty('none')}</section>`;
-}
 function myList(now) {
   return liveSwitch()+heading(t('list'))+`<div class="list-filters"><input id="search" type="search" placeholder="${t('search')}" aria-label="${t('search')}" value="${esc(search)}">
   <div class="seg">${button(t('active'),'active',!history?'chosen':'',`aria-pressed="${!history}"`)}${button(t('history'),'history',history?'chosen':'',`aria-pressed="${history}"`)}</div>
@@ -377,26 +283,6 @@ function detail(l) {
   <section class="detail-section"><h2>${t('tracking')}</h2><div class="actions">${button(t(l.notGoing?'resume':'notGoing'),'attendance','soft')}
   ${button(t('deleteLive'),'delete','danger')}</div></section>`;
 }
-function viewer(l,onlyTickets) {
-  if (!l) return '';
-  const imgs = onlyTickets?l.images.filter(i=>i.kind==='ticket'):l.images;
-  const img = imgs[imageIndex];
-  return liveSummary(l)+
-  (img?`<figure ${onlyTickets?'class="ticket-preview"':''}><img src="${esc(img.src)}" alt="${esc(img.name)}"></figure>`:'')+
-  (onlyTickets?`<div class="chips">${imgs.length>1?imgs.map((_,i)=>button(t('ticket')+' '+(i+1),'ticket-index',i===imageIndex?'chosen':'soft',`data-index="${i}" aria-pressed="${i===imageIndex}"`)).join(''):''}</div>
-  <p class="notes">${esc(l.notes)}</p><div class="actions">${accessActions(l,t,'')}</div>${ticketAccess(l).instructions?'<p class="notes">'+esc(ticketAccess(l).instructions)+'</p>':''}<p class="muted">${t('ticketPhotoOnly')} ${t('dynamic')}</p>`:`<div class="actions">${img?button(t('remove'),'remove-image','danger'):''}</div>`);
-}
-function timetableView(l) {
-  if(!l) return '';
-  const images=l.images.flatMap((img,index)=>img.kind==='timetable'?[{img,index}]:[]);
-  const selected=images.find(e=>e.index===imageIndex)||images[0];
-  return heading(t('timetable'),l.name)+
-    (selected?`<div class="chips">${images.map(({index},i)=>button(t('timetable')+' '+(i+1),'timetable-index',
-      selected.index===index?'chosen':'soft',`data-index="${index}" aria-pressed="${selected.index===index}"`)).join('')}</div>
-      <figure class="timetable-image"><img src="${esc(selected.img.src)}" alt="${esc(selected.img.name)}"></figure>
-      ${button(t('remove'),'remove-image','danger',`data-index="${selected.index}"`)}`:empty('noTimetable'))+
-    `<section class="upload"><label>${t('uploadTimetable')}<input id="timetable-images" type="file" accept="image/*" multiple></label></section>`;
-}
 function settings() {
   const themes={system:'themeSystem',light:'themeLight',dark:'themeDark'};
   return heading(t('settings'),t('local'))+
@@ -408,10 +294,23 @@ function settings() {
 }
 const scrollMemory=createScrollMemory();
 let renderedRoute='';
+
+const organizer=()=>organizerPages({t,lang,empty,dateLabel,dateShort,statusBadge,primaryStatus,showButton,savedArtistNames,oshiName,walletMode,ticketSearch});
+const loadImages=imageLoader(error=>report(root,storageMessage(error,t)));
+const schedule=createScheduler(refreshDue);
+function refreshDue(){
+  if(busy){setTimeout(refreshDue,200);return;}
+  if((page==='memories'&&!view)||view==='memory-live'){
+    memory.refreshDate();
+    schedule([],Date.now());
+  } else if(!view) render();
+}
 function render(preserveFocus=true,transition='') {
   const focused=preserveFocus?captureFocus(root,document.activeElement):null;
   const now=Date.now(), l=activeLive();
-  const screens={today,calendar,list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section><h2>'+t('allMemos')+'</h2><div class="actions">'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t)+'</section>':''),wallet,oshi:oshiList,'oshi-detail':oshiDetail,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t),'memo-artist':memoArtistPicker,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,jstDate(),memoSeed,memoItems(memories)),'memo-detail':()=>memoDetail(memoItems(memories).find(m=>m.id===memoId),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true),timetable:()=>timetableView(l),image:()=>viewer(l,false)};
+  const {wallet,walletAdd,oshiList,oshiDetail,memoArtistPicker}=organizer();
+  const screens={today:()=>home({t,link,dots,dateShort,dateLabel,roundName,empty,listCards,expanded},now),
+    calendar:()=>calendar({month,filter,mode,selected,dateLabel,dateShort,t,roundName,card,recordCard,liveSwitch,artistFilter,empty}),list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section><h2>'+t('allMemos')+'</h2><div class="actions">'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t)+'</section>':''),wallet,oshi:oshiList,'oshi-detail':oshiDetail,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t),'memo-artist':memoArtistPicker,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,jstDate(),memoSeed,memoItems(memories)),'memo-detail':()=>memoDetail(memoItems(memories).find(m=>m.id===memoId),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true,{t,imageIndex,liveSummary}),timetable:()=>timetableView(l,{t,imageIndex,empty}),image:()=>viewer(l,false,{t,imageIndex,liveSummary})};
   const memoryPage=(!view&&page==='memories')||view==='memory-live';
   const nestedMemory=memoryPage&&memory.hasBack();
   const route=memoryPage?JSON.stringify([page,view,view==='memory-live'?current:'',memory.navigationKey()]):JSON.stringify([page,view,view?current:'',view==='round'?currentRound:'',view.startsWith('oshi')||view==='profile-form'?oshiName:'',view.startsWith('memo')?memoId||oshiName:'']);
@@ -424,6 +323,8 @@ function render(preserveFocus=true,transition='') {
   ${navigationHeader({mode:navMode,backLabel:t('back'),backTarget:nestedMemory?'memory':'app',settingsLabel:t('settings'),showSettings:!view&&(!memoryPage||memory.canOpenSettings())})}
   <main>${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
   ${view||nestedMemory?'':`<footer>${['today','calendar','list'].includes(page)?`<div class="add-row">${button('＋ '+t('add'),'add','primary')}</div>`:''}${primaryNavigation([{key:'today',text:t('homeTab'),icon:'today'},{key:liveTab,text:t('liveTab'),icon:'live'},{key:'wallet',text:t('walletTab'),icon:'wallet'},{key:'oshi',text:t('oshiTab'),icon:'oshi'},{key:'memories',text:t('memoryTab'),icon:'memories'}],page,t('mainNav'))}</footer>`}</div>`;
+  loadImages(root);
+  schedule(view||memoryPage?[]:lives,now);
   memory.drawRecap();
   memory.drawAnniversary();
   if((changed&&hadRoute)||transition){window.scrollTo(0,transition==='back'?scrollMemory.restore(route):0);focusHeading();}
@@ -435,20 +336,12 @@ function focusHeading() {
   else root.querySelector('.navigation-back')?.focus({preventScroll:true});
 }
 function navigate(next,returning=false) { view=next; notice=''; render(false,returning?'back':'forward'); }
-async function saveOrganizer(next){validateOrganizer(next);await writeMemories(next);memories=next;}
-async function commit(next) { await write(next); lives=next; }
-async function update(id, patch) { await commit(lives.map(l=>l.id===id?{...l,...patch}:l)); }
-async function changeRound(l, id, patch) {
-  await update(l.id,{rounds:l.rounds.map(r=>r.id===id?{...r,...patch}:r)});
-}
 async function run(work) {
   if (busy) return;
   busy=true;
-  try { await work(); } catch {
-    notice=t('error');
-    const old=root.querySelector('.notice');
-    if (old) old.textContent=notice;
-    else { const p=document.createElement('p'); p.className='notice'; p.setAttribute('role','status'); p.textContent=notice; root.querySelector('main').prepend(p); }
+  try { await work(); } catch (error) {
+    notice=storageMessage(error,t);
+    report(root,notice);
   } finally { busy=false; }
 }
 function addArtist() {
@@ -493,8 +386,7 @@ root.addEventListener('click',event=>{
       editColors({names:savedArtistNames(),colors:memories.oshiColors,t,esc,
         save:async oshiColors=>{
           const next={...memories,oshiColors};
-          await writeMemories(next);
-          memories=next;
+          await saveMemories(next);
           render();
         }});
       break;
@@ -577,11 +469,11 @@ root.addEventListener('click',event=>{
     case 'active': case 'history': history=act==='history'; render(); break;
     case 'expand': expanded=!expanded; render(); root.querySelector('[data-act="expand"]')?.focus({preventScroll:true}); break;
     case 'status': run(async()=>{await changeRound(lives.find(l=>l.id===id),round,{status}); render();}); break;
-    case 'export': {
-      const url=URL.createObjectURL(new Blob([encode(lives,memories)],{type:'application/json'}));
+    case 'export': run(async()=>{
+      const url=URL.createObjectURL(new Blob([await backup()],{type:'application/json'}));
       const a=document.createElement('a'); a.href=url; a.download='oshi-ticket-'+jstDate()+'.json'; document.body.appendChild(a);
-      try {a.click();} finally {a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);} break;
-    }
+      try {a.click();} finally {a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+    }); break;
   }
 });
 let ticketTouch=null;
@@ -605,8 +497,8 @@ root.addEventListener('input',e=>{
   if(e.target.form?.id==='announcement-form') {
     for(const el of e.target.closest('fieldset').elements) el.setCustomValidity?.('');
   }
-  if(e.target.id==='wallet-search'){ticketSearch=e.target.value;const temp=document.createElement('div');temp.innerHTML=wallet(Date.now());root.querySelector('#wallet-results').innerHTML=temp.querySelector('#wallet-results').innerHTML;}
-  if(e.target.id==='search'){search=e.target.value;document.querySelector('#results').innerHTML=results(Date.now());}
+  if(e.target.id==='wallet-search'){ticketSearch=e.target.value;root.querySelector('#wallet-results').innerHTML=organizer().walletResults(Date.now());}
+  if(e.target.id==='search'){search=e.target.value;document.querySelector('#results').innerHTML=results(Date.now());loadImages(root);}
   if(e.target.form && ['live-form','round-form'].includes(e.target.form.id)) {
     for(const el of e.target.form.elements) el.setCustomValidity?.('');
   }
@@ -698,31 +590,22 @@ root.addEventListener('change',e=>{
   });
   if(el.id==='import'&&el.files.length) run(async()=>{
     try {
-      const next=decodeBackup(await el.files[0].text());
+      const next=await importBackup(await el.files[0].text());
       if((lives.length||memories.photos.length||memories.anniversaries.length||Object.keys(memories.oshiColors||{}).length||memoItems(memories).length||profiles(memories).length)&&!confirm(t('replace'))) return;
       const nextMemories=next.includesMemories?{oshiColors:memories.oshiColors,...next.memories}:memories;
-      await restore(next.lives,nextMemories);
-      lives=next.lives;
-      memories=nextMemories; filter={calendar:'',list:''}; notice=t('imported'); render();
+      await replaceAll(next.lives,nextMemories); filter={calendar:'',list:''}; notice=t('imported'); render();
     } finally { el.value=''; }
   });
 });
-try { [lives,memories]=await Promise.all([read(),readMemories()]); } catch { notice=t('error'); }
-render();
-let last=Date.now();
-function tick() {
-  const now=Date.now();
-  if(!busy&&jstDate(last)!==jstDate(now)&&(page==='memories'&&!view||view==='memory-live')) memory.refreshDate();
-  if (!view&&page!=='memories'&&!busy && (jstDate(last)!==jstDate(now) ||
-    reminders(lives,last).map(r=>r.at+r.group+r.label).join()!==reminders(lives,now).map(r=>r.at+r.group+r.label).join() ||
-    lives.some(l=>archived(l,last)!==archived(l,now)))) {
-    const input=document.activeElement?.id==='search'?document.activeElement:null;
-    if(input&&page==='list') document.querySelector('#results').innerHTML=results(now); else render();
-  }
-  last=now;
+window.addEventListener('oshi-blocked', () => { root.textContent = t('upgradeBlocked'); });
+try {
+  await loadState();
+} catch (error) {
+  // Never let the user write an empty fallback over an unreadable database.
+  root.textContent = storageMessage(error,t) + ' ' + t('loadFailed');
+  throw error;
 }
-setInterval(tick,1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
+render();
 
 // Cache only the app shell on supported secure origins; personal data remains in IndexedDB.
 if(navigator.serviceWorker) navigator.serviceWorker.register('./sw.js').catch(()=>{});

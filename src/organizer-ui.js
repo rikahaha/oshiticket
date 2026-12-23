@@ -1,3 +1,4 @@
+import {imageSource} from './image-view.js';
 import {esc,button,inputField,selectField,emptyState,meta} from './ui.js?v=organizer1';
 import {platformSuggestions,ticketAccess,webUrl,profiles,memoItems,memoCategories,sortMemos} from './organizer.js?v=organizer1';
 
@@ -6,7 +7,7 @@ const submit=t=>`<button type="submit" class="primary wide">${esc(t('saveChanges
 const title=name=>`<h1>${esc(name)}</h1>`;
 const field=(t,name,value='',options={})=>inputField({name,label:t(name),value,...options});
 const tags=values=>values.length?`<div class="tag-row">${values.map(v=>`<span class="badge">${esc(v)}</span>`).join('')}</div>`:'';
-const photo=(src,cls='')=>`<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
+const photo=(src,cls='')=>`<img class="${cls}" ${imageSource(src)} alt="" loading="lazy" decoding="async">`;
 const external=(url,label,cls='soft')=>webUrl(url)?`<a class="button ${cls}" href="${esc(webUrl(url))}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:'';
 const upload=(t,name,multiple=false)=>`<label>${esc(t(name))}<input type="file" name="${name}" accept="image/jpeg,image/png,image/gif,image/webp,image/avif,image/bmp,image/heic,image/heif" ${multiple?'multiple':''}></label>`;
 export function ticketEditor(l,t,knownPlatforms) {

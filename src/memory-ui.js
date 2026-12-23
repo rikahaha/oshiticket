@@ -1,10 +1,12 @@
+import {imageSource} from './image-view.js';
+import {isReference, resolveImage} from './database.js?v=storage4';
 import {exportPng} from './png-export.js?v=png1';
 import {colorsFor,marks,palette} from './colors.js?v=organizer1';
 import {categories, reminderOptions, validMemoryDate, shiftMonth, groupMemories, summaryDays, chooseCover, removeMemory, validateMemories,anniversaryOccurs,nextAnniversary,calendarDayDifference} from './memories.js?v=organizer1';
 import {jstDate} from './domain.js?v=ink1';
 import {paperThemes,paperFor} from './paper.js?v=ink1';
 import {monthGrid,recapLayout,paintRecap} from './recap.js?v=organizer1';
-import {dataURL} from './storage.js?v=organizer1';
+import {dataURL} from './storage.js?v=storage4';
 import {button,inputField,selectField,emptyState,weekdays as weekLabels,weekRow} from './ui.js?v=organizer1';
 
 export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawScreen,run,onExit}) {
@@ -27,7 +29,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   const monthText=()=>dateLabel(month+'-01',{year:'numeric',month:'long'});
   const select=(name,keys,value,label,localize=t)=>selectField({name,keys,value,label:t(label),localize});
   const field=(name,label,value='',type='text',attrs='')=>inputField({name,label:t(label),value,type,attrs});
-  const picture=(p,cls='',lazy=false)=>`<img class="${cls}" src="${esc(p.src)}" alt="${esc(t(p.category))}" decoding="async" ${lazy?'loading="lazy"':''} draggable="false">`;
+  const picture=(p,cls='',lazy=false)=>`<img class="${cls}" ${imageSource(p.src)} alt="${esc(t(p.category))}" decoding="async" ${lazy?'loading="lazy"':''} draggable="false">`;
   const hasBack=()=>!!screen;
   const isFocusedPreview=()=>screen==='anniversary-screenshot';
   const navigationKey=()=>JSON.stringify([screen,
@@ -260,6 +262,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     return `<div class="memory-panel ${screen==='anniversary-screenshot'?'memory-screenshot':''}">${({day:photoDay,photo:photoDetail,form:photoForm,anniversaries:anniversaryList,anniversary:anniversaryForm,'anniversary-details':anniversaryDetails,'anniversary-share':shareCard,'anniversary-screenshot':shareCard,recap}[screen]||calendar)()}</div>`;
   }
   async function imageFrom(src) {
+    src=await resolveImage(src);
     const image=new Image();
     // onload works even where Image.decode is missing or rejects a usable image.
     await new Promise((resolve,reject)=>{
@@ -378,7 +381,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   }
   root.addEventListener('change',async e=>{
     const input=e.target;
-    if(input.name==='liveId') {
+    if(input.name==='liveId' && input.form?.dataset.memoryForm==='anniversary') {
       const live=liveBy(input.value);
       if(live) input.form.elements.date.value=live.date;
       root.querySelector('#anniversary-artists').innerHTML=artistPicker(input.value);
@@ -454,7 +457,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
         if(!name) {form.elements.name.value='';form.elements.name.reportValidity();return;}
         const a={...editing,id:editing.id||crypto.randomUUID(),name,date:String(fields.get('date')),liveId:String(fields.get('liveId')||''),yearly:fields.has('yearly'),reminder:String(fields.get('reminder'))};
         const next={...data,anniversaries:[...data.anniversaries.filter(x=>x.id!==a.id),a]};
-        await save(validateMemories(next));
+        await save(validateMemories(next,isReference));
         screen=anniversaryReturn==='anniversary-details'?'anniversary-details':'anniversaries';
         if(embedded&&embeddedRoot==='anniversary') embeddedRoot=screen;
       } else {
@@ -462,7 +465,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
         if(!photos.length||photos.some(p=>!validMemoryDate(p.date))) return;
         let nextPhotos=[...data.photos.filter(p=>!photos.some(x=>x.id===p.id)),...photos];
         if(editing?.cover&&editing.date!==photos[0].date) nextPhotos=chooseCover(nextPhotos,editing.id);
-        await save(validateMemories({...data,photos:nextPhotos}));
+        await save(validateMemories({...data,photos:nextPhotos},isReference));
         if(artist && !photos[0].artists.includes(artist)) artist='';
         openDay(photos[0].date,['day','photo'].includes(photoReturn)?dayReturn:'');
         if(embedded&&embeddedRoot==='form') embeddedRoot='day';

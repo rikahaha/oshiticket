@@ -1,35 +1,27 @@
 import {validateTicketAccess} from './organizer.js?v=organizer1';
 import {emptyMemories,validateMemories} from './memories.js?v=organizer1';
 import {statuses,methods,nodes,pickupNodes,roundFields,upgrade} from './domain.js?v=ink1';
-const database = new Promise((resolve,reject) => {
-  const open = indexedDB.open('oshi-ticket',1);
-  open.onupgradeneeded = () => open.result.createObjectStore('data');
-  open.onsuccess = () => resolve(open.result);
-  open.onerror = () => reject(open.error);
-});
-async function access(mode, action) {
-  const db = await database;
-  return new Promise((resolve,reject) => {
-    const tx = db.transaction('data',mode);
-    const req = action(tx.objectStore('data'));
-    tx.oncomplete = () => resolve(req.result);
-    tx.onabort = tx.onerror = () => reject(tx.error || req.error);
-  });
+export {readSnapshot, read, readMemories, write, writeMemories, restore, dataURL} from './database.js?v=storage4';
+
+async function checksum(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
-export const read = async () => ((await access('readonly', s => s.get('lives'))) ?? []).map(upgrade);
-export const readMemories = async () => (await access('readonly', s => s.get('memories'))) ?? emptyMemories();
-export const writeMemories = memories => access('readwrite', s => s.put(memories,'memories'));
-export const restore = (lives,memories) => access('readwrite',s=>{
-  s.put(memories,'memories');
-  return s.put(lives,'lives');
-});
-export const write = lives => access('readwrite', s => s.put(lives,'lives'));
-export const dataURL = file => new Promise((resolve,reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(reader.result);
-  reader.onerror = () => reject(reader.error);
-  reader.readAsDataURL(file);
-});
+
+// Optional field keeps exports readable by v2 clients. Detect accidental edits,
+// not malicious changes. Legacy exports still pass through the schema checks.
+export async function exportBackup(lives, memories) {
+  const text = encode(lives, memories);
+  decodeBackup(text);
+  return text.slice(0, -1) + ',"sha256":"' + await checksum(text) + '"}';
+}
+
+export async function importBackup(text) {
+  const {sha256, ...payload} = JSON.parse(text);
+  if (sha256 !== undefined && sha256 !== await checksum(JSON.stringify(payload))) throw Error('checksum');
+  return decodeBackup(text);
+}
+
 export const encode = (lives,memories) => JSON.stringify({format:'oshi-ticket',version:2,lives,...(memories?{memories}:{})});
 const date = /^\d{4}-\d{2}-\d{2}$/;
 const time = /^([01]\d|2[0-3]):[0-5]\d$/;

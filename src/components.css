@@ -1,0 +1,91 @@
+/* Ticket dashboard and shared show records. Preserve the diary styling and
+   existing artist-specific colors; use semantic status colors for ticket state. */
+.task.card{display:grid;gap:4px;padding:14px;margin-bottom:10px}
+.task.priority-task{background:var(--priority-surface);color:var(--priority-ink);border-color:var(--priority-border);border-radius:16px;padding:16px}
+.task.overdue-task{background:var(--overdue-surface);color:var(--overdue-ink);border-color:var(--overdue-border)}
+.task .eyebrow{letter-spacing:.04em;font-weight:700}
+.task h3{font-size:1.12rem;overflow-wrap:anywhere}
+.task .task-name{min-height:44px;max-width:100%;text-decoration:none}
+.task .actions{margin-top:6px}
+.task .actions>*{min-width:0;overflow-wrap:anywhere;flex:1 1 auto}
+.task.priority-task small,.task.overdue-task small{color:inherit}
+.live-card{align-items:center;min-width:0;gap:10px;padding:12px;margin-bottom:9px;border-radius:var(--radius-card)}
+.live-card .record{min-width:0;align-self:stretch;display:grid;align-content:center;gap:3px;padding-block:2px}
+.live-card .record strong{font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
+.live-card .record small{line-height:1.5}
+.live-card .status-badge{max-width:40%;flex:0 1 auto;font-weight:650;text-align:center;line-height:1.35}
+.status-badge.pending{background:var(--lavender);color:var(--purple)}
+.status-badge.attention{background:var(--attention-surface);color:var(--attention-ink)}
+.status-badge.neutral{background:var(--neutral-surface);color:var(--neutral-ink)}
+.card-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0;justify-content:flex-end}
+.live-card:has(.card-actions){flex-wrap:wrap}
+.live-card:has(.card-actions) .record{flex:1 1 100%}
+.card-actions button{overflow-wrap:anywhere;flex:1 1 auto}
+.artist-filter{width:100%}
+.list-filters{display:grid;gap:8px;margin-top:14px}
+.list-filters .seg{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.list-filters .seg button{border:1px solid var(--line)}
+.list-filters .seg button[aria-pressed=true]{border-color:var(--purple)}
+#results{margin-top:14px}
+footer .add-row .primary{min-width:0;max-width:100%;font-size:.88rem}
+nav button{overflow-wrap:anywhere;line-height:1.2;min-height:44px}
+nav button[aria-current=page]{box-shadow:inset 0 -3px 0 var(--purple)}
+@media(max-width:360px){.live-card{gap:8px;padding:10px}.live-card .status-badge{max-width:42%;font-size:.72rem}nav button{font-size:.77rem}.seg [data-act=mode]{font-size:.8rem;padding-inline:3px}.month-head h1{font-size:1.55rem}.arrows .soft{padding-inline:8px}}
+
+/* Shared UI states: keep native controls consistent across feature areas. */
+html{scroll-padding-block-start:calc(var(--navigation-height) + env(safe-area-inset-top,0px) + 8px);scroll-padding-block-end:150px}
+button:disabled{opacity:.55;cursor:default}
+button:not(:disabled),.button,summary{overflow-wrap:anywhere}
+input,select,textarea{background:var(--control-surface)}
+.soft,.seg button,nav button,.icon{background:var(--soft-surface)}
+button.chosen,.chosen{background:var(--lavender)}
+nav button:not(.chosen){background:none}
+main h1:focus{outline:none}
+main h1:focus-visible{outline:2px solid var(--focus-ring);outline-offset:4px;border-radius:3px}
+.memory-panel :is(button,select,input):focus-visible{outline-color:var(--focus-ring)}
+.memory-panel output:empty{margin:0}
+.memory-panel output:not(:empty){display:block;margin-block:8px;overflow-wrap:anywhere}
+#memory-loading{color:var(--muted);font-size:.9rem}
+.mem-header label{font-size:.81rem}
+.mem-header select{min-height:44px}
+.mem-calendar .memory-grid button{min-height:40px}
+.memory-grid button:focus-visible{z-index:1}
+.mem-thumbs span,.mem-thumbs b{max-width:calc(100% - 10px);overflow-wrap:anywhere}
+.round-card .status-badge{margin-block:6px}
+.round-card small{margin-block:3px}
+.appearance-fields,.pasted-round{margin-block:8px}
+#announcement-preview .announcement-result+.announcement-result{margin-top:12px}
+#announcement-preview [type=submit]{margin-top:12px}
+@media(max-width:360px){
+  header,main,footer{padding-inline:12px}
+  .mem-calendar .memory-grid{gap:2px}
+  .mem-calendar .memory-grid button{min-height:40px}
+  .recap-switches{grid-template-columns:1fr}
+  .oshi-name{flex-wrap:wrap}
+  .oshi-name strong{flex-basis:100%}
+}
+
+/* Consistent feature blocks, toolbar hierarchy and progressive form layout. */
+.detail-toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-top:14px}
+.detail-section,.settings-section{border:1px solid var(--line);border-radius:var(--radius-card);padding:12px;background:var(--paper)}
+.detail-section .actions:empty{display:none}
+.detail-section .actions>*{flex:1 1 auto;min-width:0}
+.detail-section .badge{margin-bottom:4px}
+.detail-section small{margin-top:4px}
+.advanced-form>fieldset{padding:12px;margin-block:14px}
+.form-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.form-pair label{min-width:0}
+.form-pair input{min-width:0}
+.memory-panel h1,.memory-panel .mem-header h1{font-size:clamp(1.65rem,7vw,2.25rem);letter-spacing:-.035em;margin-block:0 8px}
+.memory-panel .mem-day-head h1{font-size:clamp(1.45rem,5vw,1.9rem)}
+.mem-calendar-actions{gap:8px}
+.mem-calendar-actions button{font-size:.88rem;flex:1 1 auto}
+.mem-header select{border-radius:var(--radius-control)}
+.memory-photo .actions>*{flex:1 1 auto}
+.settings-section h2{margin-bottom:8px}
+.settings-section .primary{width:100%}
+button[aria-pressed=true]:not(.record):not([data-color]):not([data-ink]):not([data-theme]){font-weight:650}
+.shell>footer{border-top:1px solid var(--line)}
+footer nav{border-top:0}
+@media(max-width:360px){.form-pair{grid-template-columns:1fr}.detail-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+

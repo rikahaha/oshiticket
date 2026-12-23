@@ -1,4 +1,9 @@
 const words = {
+ quotaError:['存储空间不足，未保存。请释放空间后重试。','空き容量が不足しています。容量を確保して再試行してください。','Not saved. Free up storage and try again.'],
+ staleError:['其他页面已更新数据，未保存。请复制未保存的内容后刷新。','別のタブで更新されました。未保存の内容をコピーして再読み込みしてください。','Another tab made changes. Copy unsaved edits and reload.'],
+ checksumError:['备份校验失败，数据未更改。','バックアップの検証に失敗しました。データは変更されていません。','Backup checksum failed. No data changed.'],
+ upgradeBlocked:['请关闭其他打开的推しチケ页面以继续升级。','他の推しチケのタブを閉じてください。','Close other Oshi Ticket tabs to continue upgrading.'],
+ loadFailed:['无法读取记录。请勿清除网站数据，请重新加载。','読み込めません。サイトデータを消去せずに再読み込みしてください。','Cannot load records. Reload without clearing site data.'],
  homeTab:["首页", "ホーム", "Home"],
  liveTab:["Live", "ライブ", "Live"],
  walletTab:["票夹", "チケット", "Tickets"],

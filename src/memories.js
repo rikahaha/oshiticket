@@ -7,15 +7,15 @@ export const emptyMemories = () => ({photos:[],anniversaries:[]});
 export const validMemoryDate = date => typeof date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
   Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10)===date;
 const isImage = src => typeof src==='string' && /^data:image\/(?:jpeg|png|gif|webp|avif|bmp|heic|heif);base64,[a-z\d+/]+={0,2}$/i.test(src);
-export function validateMemories(data) {
+export function validateMemories(data, stored = () => false) {
   if (!Array.isArray(data?.photos)||!Array.isArray(data?.anniversaries)) throw Error('memories');
   validateColors(data.oshiColors);
-  validateOrganizer(data);
+  validateOrganizer(data, stored);
   const photos = new Set(), anniversaries = new Set();
   for (const p of data.photos) {
     if (!p || typeof p.id!=='string'||!p.id||photos.has(p.id)||!validMemoryDate(p.date)||
       (p.received&&!validMemoryDate(p.received))||!['received','note','credit','liveId'].every(k=>typeof p[k]==='string')||
-      typeof p.cover!=='boolean'||!categories.includes(p.category)||!isImage(p.src)||
+      typeof p.cover!=='boolean'||!categories.includes(p.category)||(!stored(p.src)&&!isImage(p.src))||
       !Array.isArray(p.artists)||p.artists.some(a=>typeof a!=='string')) throw Error('photo');
     photos.add(p.id);
   }

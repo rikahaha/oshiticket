@@ -1,3 +1,4 @@
+import {storageMessage} from './errors.js';
 import {captureFocus,restoreFocus} from './ui.js?v=organizer1';
 // The empty key is the fallback. Artist names remain user data, not CSS.
 export const palette = ['#EF476F','#FF883C','#FFCD38','#23B576','#00B4D8','#4375F5','#9755D9','#FF87C5','#FFFFFF','#272735'];
@@ -80,7 +81,7 @@ export function editColors({names,colors,t,esc,save}) {
     const button = e.currentTarget;
     button.disabled = true;
     try { await save(Object.fromEntries(draft)); dialog.close(); }
-    catch { dialog.querySelector('output').textContent = t('error'); button.disabled = false; }
+    catch (error) { dialog.querySelector('output').textContent = storageMessage(error,t); button.disabled = false; }
   };
   dialog.querySelector('[data-cancel]').onclick = ()=>dialog.close();
   dialog.onclose = ()=>{dialog.remove();if(opener?.isConnected) opener.focus({preventScroll:true});else if(focusRoot) restoreFocus(focusRoot,focused);};

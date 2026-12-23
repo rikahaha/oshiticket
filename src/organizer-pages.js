@@ -1,0 +1,154 @@
+import { esc, meta } from "./ui.js?v=organizer1";
+import { button, heading, idAttr } from "./controls.js";
+import { imageSource } from "./image-view.js";
+import { lives, memories } from "./state.js";
+import { byShow, jstDate, archived } from "./domain.js?v=ink1";
+import {
+  ticketAccess,
+  walletEligible,
+  profiles,
+  memoItems,
+  sortMemos,
+} from "./organizer.js?v=organizer1";
+import {
+  profileCard,
+  walletCard,
+  memoCard,
+} from "./organizer-ui.js?v=organizer1";
+export function organizerPages({
+  t,
+  lang,
+  empty,
+  dateLabel,
+  dateShort,
+  statusBadge,
+  primaryStatus,
+  showButton,
+  savedArtistNames,
+  oshiName,
+  walletMode,
+  ticketSearch,
+}) {
+  function walletResults(now) {
+    const eligible = lives.filter(walletEligible);
+    const q = ticketSearch.trim().toLowerCase();
+    const rows = eligible
+      .filter(
+        (l) =>
+          walletMode === "all" || (walletMode === "past") === archived(l, now),
+      )
+      .filter(
+        (l) =>
+          !q ||
+          [l.name, l.venue, ...l.artists, ...ticketAccess(l).platforms].some(
+            (x) => String(x).toLowerCase().includes(q),
+          ),
+      )
+      .sort((a, b) =>
+        walletMode === "past"
+          ? byShow(b, a)
+          : Number(archived(a, now)) - Number(archived(b, now)) || byShow(a, b),
+      );
+    const card = (l) =>
+      walletCard(l, t, {
+        dateLabel,
+        status: statusBadge(l.notGoing ? "notGoing" : primaryStatus(l)),
+        showButton: showButton(l),
+        editButton: button(t("editAccess"), "access-edit", "soft", idAttr(l)),
+        detailButton: button(
+          l.name,
+          "detail",
+          "wallet-title-button",
+          idAttr(l),
+        ),
+      });
+    return rows.length
+      ? rows
+          .map(
+            (l, i) =>
+              (l.date === jstDate(now) &&
+              (i === 0 || rows[i - 1].date !== l.date)
+                ? "<h2>" + t("ticketToday") + "</h2>"
+                : "") + card(l),
+          )
+          .join("")
+      : empty("noWallet");
+  }
+  function wallet(now) {
+    return (
+      heading(t("walletTab")) +
+      `<div class="actions">${button(t("addTicket"), "wallet-add", "primary")}</div><div class="seg wallet-switch">${["upcoming", "all", "past"].map((k) => button(t("wallet" + k[0].toUpperCase() + k.slice(1)), "wallet-filter", walletMode === k ? "chosen" : "", `data-key="${k}" aria-pressed="${walletMode === k}"`)).join("")}</div>
+  <input id="wallet-search" type="search" value="${esc(ticketSearch)}" placeholder="${esc(t("search"))}" aria-label="${esc(t("search"))}"><section id="wallet-results">${walletResults(now)}</section>`
+    );
+  }
+  function walletAdd() {
+    return (
+      heading(t("chooseTicketLive")) +
+      (lives.length
+        ? lives
+            .slice()
+            .sort(byShow)
+            .map(
+              (l) =>
+                `<article class="card"><div><strong>${esc(l.name)}</strong>${meta(dateShort(l.date), l.venue)}</div>${button(t("addTicket"), "access-edit", "soft", idAttr(l))}</article>`,
+            )
+            .join("")
+        : empty("noTicketLive"))
+    );
+  }
+  function oshiList() {
+    return (
+      heading(t("oshiTab")) +
+      `<div class="actions">${button(t("newProfile"), "profile-new", "primary")}${button(t("oshi"), "oshi", "soft")}</div><section>${
+        savedArtistNames()
+          .sort((a, b) => a.localeCompare(b, lang))
+          .map((name) => profileCard(name, memories, lives, t))
+          .join("") || empty("noOshi")
+      }</section>`
+    );
+  }
+  function oshiDetail() {
+    const p = profiles(memories).find((p) => p.name === oshiName),
+      items = memoItems(memories).filter((m) => m.artist === oshiName);
+    const photos = memories.photos.filter((p) => p.artists.includes(oshiName)),
+      avatar = p?.avatar || photos[0]?.src;
+    const anniversaries = memories.anniversaries.filter(
+      (a) =>
+        lives.some((l) => l.id === a.liveId && l.artists.includes(oshiName)) ||
+        photos.some((p) => p.id === a.photoId),
+    );
+    return `<div class="profile-hero">${avatar ? `<img class="oshi-avatar" ${imageSource(avatar)} alt="">` : `<span class="oshi-avatar avatar-fallback">${esc([...oshiName][0] || "♡")}</span>`}<div>${heading(oshiName)}${p?.since ? meta(t("fanDays").replace("{n}", Math.max(0, Math.round((Date.parse(jstDate()) - Date.parse(p.since)) / 86400000)))) : ""}</div></div>
+ <p class="notes">${esc(p?.bio || "")}</p><div class="profile-stats"><div><strong>${lives.filter((l) => l.artists.includes(oshiName) && archived(l, Date.now()) && !l.notGoing).length}</strong><small>${t("liveTab")}</small></div><div><strong>${memories.photos.filter((p) => p.artists.includes(oshiName)).length}</strong><small>${t("memoryPhotos")}</small></div><div><strong>${items.length}</strong><small>${t("memoTab")}</small></div></div>
+ <div class="actions">${button(t("newMemo"), "memo-new", "primary")}${button(t("editProfile"), "profile-edit", "soft")}${button(t("oshi"), "oshi", "soft")}</div>${
+   photos.length
+     ? `<section><h2>${t("memories")}</h2><button type="button" class="oshi-gallery" data-act="oshi-memory" aria-label="${esc(t("memories"))}">${photos
+         .slice(-3)
+         .map((p) => `<img ${imageSource(p.src)} alt="" loading="lazy">`)
+         .join("")}</button></section>`
+     : ""
+ }${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section><h2>${t("memoTab")}</h2>${
+   sortMemos(items)
+     .map((m) => memoCard(m, t))
+     .join("") || empty("noMemos")
+ }</section>`;
+  }
+  function memoArtistPicker() {
+    return (
+      heading(t("memoArtist")) +
+      savedArtistNames()
+        .map((a) =>
+          button(a, "memo-artist", "soft wide", `data-value="${esc(a)}"`),
+        )
+        .join("") +
+      (!savedArtistNames().length ? empty("noOshi") : "")
+    );
+  }
+  return {
+    wallet,
+    walletResults,
+    walletAdd,
+    oshiList,
+    oshiDetail,
+    memoArtistPicker,
+  };
+}

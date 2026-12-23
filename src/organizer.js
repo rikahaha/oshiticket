@@ -27,12 +27,12 @@ export function validateTicketAccess(a) {
   if(!a||!Array.isArray(a.platforms)||a.platforms.some(p=>typeof p!=='string')||!stringFields(a,['url','app','appUrl','instructions','number'])||
     [a.url,a.appUrl].some(u=>u&&!webUrl(u))) throw Error('ticketAccess');
 }
-export function validateOrganizer(data) {
+export function validateOrganizer(data, stored = () => false) {
   if(data.profiles!==undefined) {
     if(!Array.isArray(data.profiles)) throw Error('profiles');
     const names=new Set();
     for(const p of data.profiles) {
-      if(!p||!stringFields(p,['name','since','bio','avatar'])||!p.name.trim()||names.has(p.name)||(p.since&&!date(p.since))||(p.avatar&&!image(p.avatar))) throw Error('profile');
+      if(!p||!stringFields(p,['name','since','bio','avatar'])||!p.name.trim()||names.has(p.name)||(p.since&&!date(p.since))||(p.avatar&&!stored(p.avatar)&&!image(p.avatar))) throw Error('profile');
       names.add(p.name);
     }
   }
@@ -42,7 +42,7 @@ export function validateOrganizer(data) {
     for(const m of data.memos) {
       if(!m||!stringFields(m,['id','artist','title','body','category','date','url','liveId','customCategory'])||!m.id||ids.has(m.id)||!m.artist.trim()||!m.title.trim()||!date(m.date)||
         !memoCategories.includes(m.category)||(m.url&&!webUrl(m.url))||typeof m.pinned!=='boolean'||typeof m.done!=='boolean'||
-        !Array.isArray(m.tags)||m.tags.some(t=>typeof t!=='string')||!Array.isArray(m.images)||m.images.some(src=>!image(src))) throw Error('memo');
+        !Array.isArray(m.tags)||m.tags.some(t=>typeof t!=='string')||!Array.isArray(m.images)||m.images.some(src=>!stored(src)&&!image(src))) throw Error('memo');
       ids.add(m.id);
     }
   }

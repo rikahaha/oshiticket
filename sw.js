@@ -1,33 +1,47 @@
 // Offline app shell only. No ticket images, memos, external links or personal data
 // are cached here; IndexedDB is the existing local source of truth.
-const CACHE='oshi-ticket-organizer-1';
 const PREFIX='oshi-ticket-organizer-';
+const CACHE=PREFIX+'e88e5b7adfd3eac2';
 const ASSETS=[
   "./",
   "./index.html",
-  "./src/style.css?v=organizer1",
-  "./src/app.js?v=organizer1",
-  "./src/organizer.js?v=organizer1",
-  "./src/organizer-ui.js?v=organizer1",
-  "./src/colors.js?v=organizer1",
-  "./src/memory-ui.js?v=organizer1",
-  "./src/memory-labels.js?v=ui3",
-  "./src/memories.js?v=organizer1",
-  "./src/domain.js?v=ink1",
-  "./src/storage.js?v=organizer1",
-  "./src/i18n.js?v=organizer1",
-  "./src/announcement.js?v=artisttags1",
-  "./src/dashboard.js?v=ui2",
-  "./src/recap.js?v=organizer1",
+  "./src/style.css?v=4",
+  "./src/diary.css",
+  "./src/components.css",
+  "./src/organizer.css",
+  "./src/app.js?v=4",
+  "./src/controls.js",
   "./src/ui.js?v=organizer1",
-  "./src/theme.js?v=organizer1",
-  "./src/names.js?v=artisttags1",
+  "./src/image-view.js",
+  "./src/database.js?v=storage4",
+  "./src/domain.js?v=ink1",
+  "./src/memories.js?v=organizer1",
+  "./src/organizer.js?v=organizer1",
   "./src/paper.js?v=ink1",
-  "./src/png-export.js?v=png1"
+  "./src/colors.js?v=organizer1",
+  "./src/errors.js",
+  "./src/state.js",
+  "./src/storage.js?v=storage4",
+  "./src/calendar.js",
+  "./src/recap.js?v=organizer1",
+  "./src/home.js",
+  "./src/dashboard.js?v=ui2",
+  "./src/organizer-pages.js",
+  "./src/organizer-ui.js?v=organizer1",
+  "./src/viewers.js",
+  "./src/scheduler.js",
+  "./src/domain.js",
+  "./src/memory-ui.js?v=storage4",
+  "./src/png-export.js?v=png1",
+  "./src/memory-labels.js?v=ui3",
+  "./src/i18n.js?v=storage4",
+  "./src/announcement.js?v=artisttags1",
+  "./src/names.js?v=artisttags1",
+  "./src/theme.js?v=organizer1"
 ];
 const urls=new Set(ASSETS.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)));
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))));
 });
 self.addEventListener('activate',event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith(PREFIX)&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
@@ -35,7 +49,7 @@ self.addEventListener('activate',event=>{
 self.addEventListener('fetch',event=>{
   const request=event.request;
   if(request.method!=='GET'||!urls.has(request.url))return;
-  event.respondWith(fetch(request).catch(async()=>{
+  event.respondWith(fetch(request,{cache:'no-cache'}).catch(async()=>{
     const cache=await caches.open(CACHE);
     return (await cache.match(request))||Response.error();
   }));
