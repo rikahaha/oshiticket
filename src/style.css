@@ -209,3 +209,6 @@ nav {grid-template-columns:repeat(4,minmax(0,1fr))}
 .ink-panel .ink-auto{padding-inline:9px;font-size:.85rem}
 .ink-panel .ink-auto::before{content:none}
 .ink-panel .ink-auto[aria-pressed=true]{background:var(--purple);color:white}
+
+.png-save-preview{display:block;width:100%;height:auto;border-radius:12px;margin-top:8px;user-select:auto;-webkit-touch-callout:default}
+#recap-save-preview{margin-top:12px}

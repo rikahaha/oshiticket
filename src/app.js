@@ -1,6 +1,6 @@
 import {colorsFor,marks,editColors} from './colors.js?v=ink1';
-import {memoryUI} from './memory-ui.js?v=ink1';
-import {memoryLabel} from './memory-labels.js?v=ink1';
+import {memoryUI} from './memory-ui.js?v=png1';
+import {memoryLabel} from './memory-labels.js?v=png1';
 import {emptyMemories,dueAnniversaries} from './memories.js?v=ink1';
 import {statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,ticketDates,purchased,pending,jstDate,archived,matches,byShow,artistSlots,reminders,instant} from './domain.js?v=ink1';
 import {read,write,encode,decodeBackup,dataURL,imageData,readMemories,writeMemories,restore} from './storage.js?v=ink1';
@@ -451,8 +451,8 @@ root.addEventListener('click',event=>{
     case 'status': run(async()=>{await changeRound(lives.find(l=>l.id===id),round,{status}); render();}); break;
     case 'export': {
       const url=URL.createObjectURL(new Blob([encode(lives,memories)],{type:'application/json'}));
-      const a=document.createElement('a'); a.href=url; a.download='oshi-ticket-'+jstDate()+'.json'; a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000); break;
+      const a=document.createElement('a'); a.href=url; a.download='oshi-ticket-'+jstDate()+'.json'; document.body.appendChild(a);
+      try {a.click();} finally {a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);} break;
     }
   }
 });

@@ -1,3 +1,4 @@
+import {exportPng} from './png-export.js?v=png1';
 import {colorsFor,marks,palette} from './colors.js?v=ink1';
 import {categories, reminderOptions, validMemoryDate, shiftMonth, groupMemories, summaryDays, chooseCover, removeMemory, validateMemories,anniversaryOccurs,nextAnniversary,calendarDayDifference} from './memories.js?v=ink1';
 import {jstDate} from './domain.js?v=ink1';
@@ -213,7 +214,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
         return [dateText(p.date),t(p.category),...p.artists,'#'+(photos.indexOf(p)+1)].join(' · ');
       })}
       <label class="memory-check"><input type="checkbox" name="card-date" ${shareStyle.showDate?'checked':''}> ${t('cardShowDate')}</label>
-      <div class="actions"><button type="button" class="primary" data-memory="share-png" disabled>${t('savePng')}</button>
+      <small>${t('pngHold')}</small><div class="actions"><button type="button" class="primary" data-memory="share-png" disabled>${t('savePng')}</button>
       ${btn('saveCardStyle','save-card-style')}${btn('screenshotCard','screenshot')}</div>`}`;
   }
   function recap() {
@@ -238,15 +239,20 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       <div class="recap-switches"><label class="memory-check"><input type="checkbox" name="memory-notes" ${showNotes?'checked':''}> ${t('showNotes')}</label>
       <label class="memory-check"><input type="checkbox" name="memory-credit" ${showCredit?'checked':''}> ${t('showCredit')}</label></div>
       <p id="memory-summary-empty" hidden>${t('summaryEmpty')}</p>
-      <button type="button" data-memory="png" class="primary" disabled>${t('savePng')}</button></section>`;
+      <button type="button" data-memory="png" class="primary" disabled>${t('savePng')}</button>
+       <div id="recap-save-preview" hidden><small>${t('pngHold')}</small><img alt="${esc(t('summary'))}" class="png-save-preview"></div></section>`;
   }
   function render() {
     return `<div class="memory-panel ${screen==='anniversary-screenshot'?'memory-screenshot':''}">${({day:photoDay,photo:photoDetail,form:photoForm,anniversaries:anniversaryList,anniversary:anniversaryForm,'anniversary-details':anniversaryDetails,'anniversary-share':shareCard,'anniversary-screenshot':shareCard,recap}[screen]||calendar)()}</div>`;
   }
   async function imageFrom(src) {
     const image=new Image();
-    image.src=src;
-    await image.decode();
+    // onload works even where Image.decode is missing or rejects a usable image.
+    await new Promise((resolve,reject)=>{
+      image.onload=()=>image.naturalWidth&&image.naturalHeight?resolve():reject(Error('image'));
+      image.onerror=()=>reject(Error('image'));
+      image.src=src;
+    });
     return image;
   }
   const decodedRecapImages=new Map();
@@ -256,6 +262,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     const request=++previewRequest,items=summaryDays(groups(),excluded,overrides);
     const exportButton=root.querySelector('[data-memory=png]');
     exportButton.disabled=true;
+    root.querySelector('#recap-save-preview').hidden=true;
     root.querySelector('#memory-summary-empty').hidden=!!items.length;
     try {
       const entries=new Map(await Promise.all(items.map(async item=>{
@@ -274,12 +281,18 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   }
   let cardRequest=0;
   function downloadCanvas(canvas,filename) {
-    canvas.toBlob(blob=>{
-      if(!blob) return;
-      const url=URL.createObjectURL(blob), anchor=document.createElement('a');
-      anchor.href=url;anchor.download=filename;anchor.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
-    },'image/png');
+    const error=root.querySelector('#memory-error');
+    if(error) error.textContent='';
+    exportPng(canvas,filename,{
+      onPreview:data=>{
+        const fallback=root.querySelector('#recap-save-preview');
+        if(fallback) {
+          fallback.querySelector('img').src=data;
+          fallback.hidden=false;
+        }
+      },
+      onError:()=>{if(error?.isConnected) error.textContent=t('pngSaveError');}
+    });
   }
   async function drawAnniversary() {
     const canvas=root.querySelector('#anniversary-canvas');
