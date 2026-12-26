@@ -399,6 +399,7 @@ function refreshDue(){
   } else if(!view||view==='detail') render();
 }
 function render(preserveFocus=true,transition='') {
+  if(!document.querySelector('.oshi-dialog')) theme.setBase(memories.oshiColors?.['']);
   const focused=preserveFocus?captureFocus(root,document.activeElement):null;
   const now=Date.now(), l=activeLive();
   const {wallet,walletAdd,oshiList,oshiDetail,memoArtistPicker}=organizer();
@@ -510,6 +511,7 @@ root.addEventListener('click',event=>{
     case 'memo-delete': if(confirm(t('memoDeleteConfirm')))run(async()=>{await saveOrganizer({...memories,memos:memoItems(memories).filter(m=>m.id!==value)});memoId='';navigate(memoReturn,true);});break;
     case 'oshi':
       editColors({names:savedArtistNames(),colors:memories.oshiColors,t,esc,
+        preview:(...args)=>theme.setBase(args.length?args[0]:memories.oshiColors?.['']),
         save:async oshiColors=>{
           const next={...memories,oshiColors};
           await saveMemories(next);
