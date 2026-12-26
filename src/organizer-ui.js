@@ -1,3 +1,4 @@
+import {gallery} from './gallery.js';
 import {imageSource} from './image-view.js';
 import {esc,button,inputField,selectField,emptyState,meta} from './ui.js?v=organizer1';
 import {platformSuggestions,ticketAccess,webUrl,profiles,memoItems,memoCategories,sortMemos} from './organizer.js?v=organizer1';
@@ -75,7 +76,7 @@ export function memoDetail(m,t,lives) {
  if(!m) return emptyState(t('noMemos'));
  const l=lives.find(l=>l.id===m.liveId);
  return pinButton(m,t)+title(m.title)+meta(m.artist,m.date,m.customCategory||t(m.category))+tags(m.tags)+
- `<p class="notes memo-body">${esc(m.body)}</p><div class="memo-gallery">${m.images.map((src,i)=>`<button type="button" data-act="memo-preview" aria-label="${esc(t('photo'))} ${i+1}">${photo(src)}</button>`).join('')}</div>
+ `<p class="notes memo-body">${esc(m.body)}</p>${gallery(m.images,t)}
  <div class="actions">${external(m.url,t('memoLink'))}${l?meta(t('relatedLive'),l.name):''}</div>
  <div class="actions">${act(t('editMemo'),'memo-edit',m.id)}${m.category==='talk'?act(t(m.done?'reopenTalk':'completeTalk'),'memo-toggle',m.id):''}${act(t('remove'),'memo-delete',m.id,'danger')}</div>`;
 }

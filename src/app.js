@@ -1,3 +1,4 @@
+import {bindGallery} from './gallery.js';
 import {review,dirtySource,stale,undoImport} from './import-review.js';
 import {colorSettings,defaults} from './calendar-colors.js';
 import {missingFields,shadeFields,filterRows} from './completeness.js';
@@ -346,7 +347,8 @@ function settings() {
 }
 const scrollMemory=createScrollMemory();
 const origin=returnFocus(root);
-const syncBack=connectBack(root,()=>busy);
+const closeGallery=bindGallery(root,t);
+const syncBack=connectBack(root,()=>closeGallery()||busy);
 let dirty=false, newDraft=null;
 const isEditor=()=>['form','round','memo-form','profile-form','access-edit'].includes(view);
 function markDirty(){ if(isEditor()) dirty=true; }
@@ -536,21 +538,6 @@ root.addEventListener('click',event=>{
     case 'memo-apply':
       memoFilter(oshiName).groups=[...root.querySelectorAll('#memo-sheet input:checked')].map(box=>box.value);
       root.querySelector('#memo-sheet').close();render();break;
-    case 'memo-preview': {
-      const image=b.querySelector('img');
-      if(!image?.src) break;
-      const dialog=document.createElement('dialog');
-      dialog.className='memo-lightbox';
-      dialog.setAttribute('aria-label',b.getAttribute('aria-label'));
-      const close=document.createElement('button');
-      close.textContent=t('back');
-      close.onclick=()=>dialog.close();
-      dialog.append(close,image.cloneNode());
-      dialog.onclose=()=>dialog.remove();
-      root.append(dialog);
-      dialog.showModal();
-      break;
-    }
     case 'memo-edit': memoId=value;navigate('memo-form');break;
     case 'memo-toggle': run(async()=>{await saveOrganizer({...memories,memos:memoItems(memories).map(m=>m.id===value?{...m,done:!m.done}:m)});render();});break;
     case 'memo-delete': if(confirm(t('memoDeleteConfirm')))run(async()=>{await saveOrganizer({...memories,memos:memoItems(memories).filter(m=>m.id!==value)});memoId='';navigate(memoReturn,true);});break;

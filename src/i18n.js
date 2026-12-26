@@ -1,4 +1,9 @@
 const words = {
+ galleryOpen:['查看大图','拡大表示','Open full screen'],
+ galleryClose:['关闭大图','閉じる','Close viewer'],
+ galleryPrev:['上一张','前の写真','Previous photo'],
+ galleryNext:['下一张','次の写真','Next photo'],
+ galleryPhoto:['照片','写真','Photo'],
  memoAll:['全部','すべて','All'],
  memoFind:['搜索笔记','メモを検索','Search memos'],
  memoGroupFind:['搜索自由分类','自由カテゴリを検索','Search custom categories'],
