@@ -490,6 +490,21 @@ root.addEventListener('click',event=>{
     }
     case 'memo-artist': oshiName=value;memoFormBack='memo-artist';navigate('memo-form');break;
     case 'memo-open': memoReturn=view;memoId=value;oshiName=memoItems(memories).find(m=>m.id===value)?.artist||oshiName;navigate('memo-detail');break;
+    case 'memo-preview': {
+      const image=b.querySelector('img');
+      if(!image?.src) break;
+      const dialog=document.createElement('dialog');
+      dialog.className='memo-lightbox';
+      dialog.setAttribute('aria-label',b.getAttribute('aria-label'));
+      const close=document.createElement('button');
+      close.textContent=t('back');
+      close.onclick=()=>dialog.close();
+      dialog.append(close,image.cloneNode());
+      dialog.onclose=()=>dialog.remove();
+      root.append(dialog);
+      dialog.showModal();
+      break;
+    }
     case 'memo-edit': memoId=value;navigate('memo-form');break;
     case 'memo-toggle': run(async()=>{await saveOrganizer({...memories,memos:memoItems(memories).map(m=>m.id===value?{...m,done:!m.done}:m)});render();});break;
     case 'memo-delete': if(confirm(t('memoDeleteConfirm')))run(async()=>{await saveOrganizer({...memories,memos:memoItems(memories).filter(m=>m.id!==value)});memoId='';navigate(memoReturn,true);});break;
