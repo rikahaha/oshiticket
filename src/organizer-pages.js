@@ -24,6 +24,7 @@ export function organizerPages({
   primaryStatus,
   showButton,
   savedArtistNames,
+  hidden = new Set(),
   oshiName,
   walletMode,
   ticketSearch,
@@ -102,8 +103,9 @@ export function organizerPages({
   function oshiList() {
     return (
       heading(t("oshiTab")) +
-      `<div class="actions">${button(t("newProfile"), "profile-new", "primary")}${button(t("oshi"), "oshi", "soft")}</div><section>${
+      `<div class="actions">${button(t("newProfile"), "profile-new", "primary")}${button(t("oshi"), "oshi", "soft")}${savedArtistNames().length ? button(t("manage"), "oshi-manage", "text") : ""}</div><section>${
         savedArtistNames()
+          .filter((name) => !hidden.has(name))
           .sort((a, b) => a.localeCompare(b, lang))
           .map((name) => profileCard(name, memories, lives, t))
           .join("") || empty("noOshi")

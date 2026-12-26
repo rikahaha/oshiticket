@@ -226,3 +226,26 @@ html:has(.gallery-viewer[open]) {overflow:hidden}
 .gallery-viewer .memo-gallery button {background:#191919}
 .gallery-viewer .memo-gallery button[aria-pressed=true] {outline-color:white}
 .gallery-viewer.immersive :is(.gallery-close,.memo-gallery,.gallery-arrow,output) {visibility:hidden}
+
+/* Live entry */
+.announcement{border-color:color-mix(in srgb,var(--purple) 34%,var(--line));background:linear-gradient(140deg,var(--lavender),var(--paper))}
+.entry-toggle,.copy-toggle,[data-act=toggle-more]{display:flex;align-items:center;justify-content:space-between;gap:.6em;width:100%;text-align:start;padding:.4em 0;background:transparent;border:0;color:var(--purple);font-weight:700}
+.entry-toggle::after,.copy-toggle::after,[data-act=toggle-more]::after{content:"";width:.45em;height:.45em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-inline:.45em;flex:none}
+:is(.entry-toggle,.copy-toggle,[data-act=toggle-more])[aria-expanded=true]::after{transform:rotate(225deg)}
+#announcement-panel textarea{min-height:3lh;background:var(--paper);margin-block:.5em;resize:vertical}
+#announcement-panel label{margin:0}
+#announcement-panel .primary,.navigation-header .quick-save{background:var(--action);color:var(--action-ink);font-weight:700}
+.navigation-header .quick-save{padding-inline:.9em;border-radius:2em}
+#announcement-panel[hidden],#copy-body[hidden],#live-form [hidden],.announcement-result [hidden],.entry-more:not(.expanded) [data-show-field],#live-form fieldset:not(:has(label:not([hidden]))){display:none}
+#live-form .form-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));gap:.65em}
+#live-form :is(input,textarea,select,label),.announcement input{min-width:0;max-width:100%;box-sizing:border-box}
+#live-form input:is([type=date],[type=time],[type=datetime-local]){width:100%;display:block}
+.entry-more{margin-block:.7em}
+.entry-more .soft{margin:.2em}
+.entry-prefs label{display:flex;align-items:center;gap:.65em;min-height:44px;margin:0}
+.entry-prefs input[type=checkbox]{width:1.2em;height:1.2em;min-height:0;accent-color:var(--purple);margin:0}
+.draft-banner{padding:.85em;background:var(--lavender);border-radius:var(--radius-card);overflow-wrap:anywhere}
+.draft-banner article,#leave-draft form{display:grid;gap:.55em;margin-top:.65em}
+.draft-banner small,#entry-status{color:var(--muted);font-size:.85em}
+#entry-status{display:block;min-height:1.4em}
+#artist-manager label{overflow-wrap:anywhere;border-bottom:1px solid var(--line)}#artist-manager input{flex:none}#artist-manager button{margin-top:1em}

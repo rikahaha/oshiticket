@@ -1,11 +1,16 @@
-export function missingFields(live) {
+import { visible } from "./live-entry.js";
+export function missingFields(live, remind = visible("linkReminder")) {
   const absent = (value) =>
     !value?.trim() ||
     /^(?:TBA|TBD|未定|後日発表|未公布|待定|[-—－]+)$/i.test(
       value.normalize("NFKC").trim(),
     );
-  const fields = ["date", "time", "venue"].filter((k) => absent(live[k]));
+  const fields = ["date", "time", "venue"].filter(
+    (k) => visible(k) && absent(live[k]),
+  );
   if (
+    remind &&
+    visible("saleUrl") &&
     !live.rounds.some(
       (r) =>
         ["paid", "bought", "door"].includes(r.status) ||
