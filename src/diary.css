@@ -19,9 +19,6 @@
 .recap-head {justify-content:flex-start}
 .mem-day-head h1,.recap-head h1 {font-size:1.45rem;margin:10px 0}
 .mem-day-head h2 {font-size:1rem}
-.mem-thumbs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-.mem-thumbs button {position:relative;overflow:hidden;display:block;padding:0;background:var(--media-surface);border-radius:var(--radius-card);aspect-ratio:4/5}
-.mem-thumbs img {display:block;width:100%;height:100%;object-fit:contain}
 .mem-thumbs button[data-cover=true] {box-shadow:0 0 0 2px var(--purple) inset}
 .mem-thumbs span,.mem-thumbs b {position:absolute;color:#fff;background:#291f40dc;padding:3px 5px;font-size:.61rem;line-height:1.2;border-radius:5px}
 .mem-thumbs span {left:5px;bottom:5px}.mem-thumbs b {right:5px;top:5px}
