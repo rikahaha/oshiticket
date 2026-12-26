@@ -13,7 +13,7 @@ import {viewer,timetableView} from './viewers.js';
 import {storageMessage,report} from './errors.js';
 import {createScheduler} from './scheduler.js';
 import {ticketAccess,hasTicketAccess,parseTags,webUrl,profiles,memoItems,organizerArtists,validateTicketAccess} from './organizer.js?v=organizer1';
-import {ticketEditor,profileEditor,memoTimeline,memoEditor,memoDetail} from './organizer-ui.js?v=organizer1';
+import {ticketEditor,profileEditor,memoTimeline,memoFilter,memoResults,memoEditor,memoDetail} from './organizer-ui.js?v=organizer1';
 import {colorsFor,marks,editColors} from './colors.js?v=organizer1';
 import {memoryUI} from './memory-ui.js?v=storage4';
 import {memoryLabel} from './memory-labels.js?v=ui3';
@@ -453,6 +453,24 @@ function addArtist() {
   document.querySelector('#chips').innerHTML=chips();
   input.focus();
 }
+function refreshMemoList(){
+  const list=root.querySelector('#memo-results');
+  if(!list) return;
+  list.innerHTML=memoResults(memoItems(memories).filter(m=>m.artist===oshiName),memoFilter(oshiName),lives,t);
+  loadImages(root);
+}
+root.addEventListener('input',event=>{
+  const input=event.target;
+  if(input.id==='memo-search'){memoFilter(oshiName).query=input.value;refreshMemoList();}
+  if(input.id==='memo-group-search'){
+    const q=input.value.normalize('NFKC').trim().toLowerCase();
+    for(const option of root.querySelectorAll('#memo-sheet label'))
+      option.hidden=!option.querySelector('input').value.normalize('NFKC').toLowerCase().includes(q);
+  }
+});
+root.addEventListener('change',event=>{
+  if(event.target.id==='memo-kind'){memoFilter(oshiName).kind=event.target.value;refreshMemoList();}
+});
 root.addEventListener('click',event=>{
   const b=event.target.closest('[data-act]');
   if (!b||busy) return;
@@ -491,6 +509,33 @@ root.addEventListener('click',event=>{
     }
     case 'memo-artist': oshiName=value;memoFormBack='memo-artist';navigate('memo-form');break;
     case 'memo-open': memoReturn=view;memoId=value;oshiName=memoItems(memories).find(m=>m.id===value)?.artist||oshiName;navigate('memo-detail');break;
+    case 'memo-pin': run(async()=>{
+      await saveOrganizer({...memories,memos:memoItems(memories).map(m=>m.id===value?{...m,pinned:!m.pinned}:m)});
+      render();
+    });break;
+    case 'memo-find': {
+      const state=memoFilter(oshiName),input=root.querySelector('#memo-search');
+      state.expanded=!state.expanded;
+      input.hidden=!state.expanded;b.setAttribute('aria-expanded',String(state.expanded));
+      if(state.expanded) input.focus();
+      else {state.query=input.value='';refreshMemoList();}
+      break;
+    }
+    case 'memo-groups': {
+      const sheet=root.querySelector('#memo-sheet');
+      sheet.querySelector('input[type=search]').value='';
+      for(const box of sheet.querySelectorAll('[type=checkbox]')){
+        box.checked=memoFilter(oshiName).groups.includes(box.value);box.parentElement.hidden=false;
+      }
+      sheet.showModal();break;
+    }
+    case 'memo-cancel': root.querySelector('#memo-sheet').close();break;
+    case 'memo-clear':
+      for(const box of root.querySelectorAll('#memo-sheet [type=checkbox]')) box.checked=false;
+      break;
+    case 'memo-apply':
+      memoFilter(oshiName).groups=[...root.querySelectorAll('#memo-sheet input:checked')].map(box=>box.value);
+      root.querySelector('#memo-sheet').close();render();break;
     case 'memo-preview': {
       const image=b.querySelector('img');
       if(!image?.src) break;

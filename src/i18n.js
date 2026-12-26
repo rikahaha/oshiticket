@@ -1,4 +1,13 @@
 const words = {
+ memoAll:['全部','すべて','All'],
+ memoFind:['搜索笔记','メモを検索','Search memos'],
+ memoGroupFind:['搜索自由分类','自由カテゴリを検索','Search custom categories'],
+ memoPinned:['已置顶','ピン留め済み','Pinned'],
+ memoUnpin:['取消置顶','ピン留めを解除','Unpin memo'],
+ memoRest:['其他笔记','その他のメモ','Other memos'],
+ memoNone:['没有匹配的笔记','該当するメモはありません','No matching memos'],
+ memoApply:['应用','適用','Apply'],
+ memoClear:['清空筛选','絞り込みをクリア','Clear filters'],
  saveCalendarColors:['保存颜色','色を保存','Save colors'],
  verifyPaid:['请确认付款状态','入金状況をご確認ください','Check payment status'],
  calendarKey:['颜色说明','色の見方','Color key'],

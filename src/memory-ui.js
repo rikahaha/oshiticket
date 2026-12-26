@@ -236,8 +236,8 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   function recap() {
     const g=groups().find(g=>g.date===recapDate);
     const layout=recapLayout(month,recapRatio), dates=new Set(groups().map(g=>g.date));
-    const taps=layout.days.filter(d=>dates.has(d.date)).map(d=>`<button type="button"
-      data-memory="recap-day" data-value="${d.date}" aria-label="${esc(dateText(d.date)+' · '+t(excluded.has(d.date)?'showDay':'recapDay'))}"
+    const taps=layout.days.map(d=>`<button type="button"
+      data-memory="${dates.has(d.date)?'recap-day':'recap-add'}" data-value="${d.date}" aria-label="${esc(dateText(d.date)+' · '+t(!dates.has(d.date)?'addMemories':excluded.has(d.date)?'showDay':'recapDay'))}"
       class="${excluded.has(d.date)?'recap-hidden':''}" ${recapDate===d.date?'aria-current="true"':''}
       style="left:${d.x/layout.width*100}%;top:${d.y/layout.height*100}%;width:${d.w/layout.width*100}%;height:${d.h/layout.height*100}%"></button>`).join('');
     return `<div class="recap-head"><h1>${t('summary')}</h1></div>
@@ -247,7 +247,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       ${g?`<section id="recap-day-editor" class="recap-editor"><div class="mem-day-head"><h2>${dateText(g.date)}</h2>
         ${btn(excluded.has(g.date)?'showDay':'hideDay','recap-toggle',g.date)}</div>
         ${photoPicker(g.photos,'recap-cover',overrides.get(g.date)||g.cover.id)}
-        <div class="actions">${btn('doneCover','recap-done')}</div></section>`:''}
+        <div class="actions">${btn('addMemories','recap-add',g.date)}${btn('doneCover','recap-done')}</div></section>`:''}
       <section class="recap-controls">
       ${field('recap-title','recapTitle',recapTitle,'text','maxlength="42"')}
       ${colorPanel(recapTheme,'recapBackground')}
@@ -466,6 +466,11 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
         let nextPhotos=[...data.photos.filter(p=>!photos.some(x=>x.id===p.id)),...photos];
         if(editing?.cover&&editing.date!==photos[0].date) nextPhotos=chooseCover(nextPhotos,editing.id);
         await save(validateMemories({...data,photos:nextPhotos},isReference));
+        if(photoReturn==='recap'){
+          screen='recap';drafts=[];seed=null;
+          if(groups().some(g=>g.date===day)) recapDate=day;
+          repaint('back');return;
+        }
         if(artist && !photos[0].artists.includes(artist)) artist='';
         openDay(photos[0].date,['day','photo'].includes(photoReturn)?dayReturn:'');
         if(embedded&&embeddedRoot==='form') embeddedRoot='day';
@@ -531,6 +536,9 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       case 'remove-anniversary': if(confirm(t('removeAnniversary'))) run(async()=>{await save({...get(),anniversaries:get().anniversaries.filter(a=>a.id!==value)});repaint();});return;
       case 'summary': excluded=new Set();overrides=new Map();decodedRecapImages.clear();showNotes=showCredit=false;
         recapDate='';recapTitle=t('summary');recapTheme='lilac';recapRatio='portrait';screen='recap';break;
+      case 'recap-add':
+        photoReturn='recap';day=value;editing=null;seed=null;drafts=[];
+        screen='form';repaint('forward');return;
       case 'recap-day': {
         recapDate=value;repaint();
         const editor=root.querySelector('#recap-day-editor');

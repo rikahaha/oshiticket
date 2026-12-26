@@ -8,12 +8,11 @@ import {
   walletEligible,
   profiles,
   memoItems,
-  sortMemos,
 } from "./organizer.js?v=organizer1";
 import {
   profileCard,
   walletCard,
-  memoCard,
+  memoBrowser,
 } from "./organizer-ui.js?v=organizer1";
 export function organizerPages({
   t,
@@ -130,11 +129,7 @@ export function organizerPages({
          .map((p) => `<img ${imageSource(p.src)} alt="" loading="lazy">`)
          .join("")}</button></section>`
      : ""
- }${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section><h2>${t("memoTab")}</h2>${
-   sortMemos(items)
-     .map((m) => memoCard(m, t))
-     .join("") || empty("noMemos")
- }</section>`;
+ }${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section>${memoBrowser(items, oshiName, lives, t)}</section>`;
   }
   function memoArtistPicker() {
     return (
