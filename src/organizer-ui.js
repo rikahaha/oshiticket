@@ -75,7 +75,7 @@ export function memoDetail(m,t,lives) {
  if(!m) return emptyState(t('noMemos'));
  const l=lives.find(l=>l.id===m.liveId);
  return title(m.title)+meta(m.artist,m.date,m.customCategory||t(m.category))+tags(m.tags)+
- `<p class="notes memo-body">${esc(m.body)}</p><div class="memo-gallery">${m.images.map(src=>photo(src)).join('')}</div>
+ `<p class="notes memo-body">${esc(m.body)}</p><div class="memo-gallery">${m.images.map((src,i)=>`<button type="button" data-act="memo-preview" aria-label="${esc(t('photo'))} ${i+1}">${photo(src)}</button>`).join('')}</div>
  <div class="actions">${external(m.url,t('memoLink'))}${l?meta(t('relatedLive'),l.name):''}</div>
  <div class="actions">${act(t('editMemo'),'memo-edit',m.id)}${m.category==='talk'?act(t(m.done?'reopenTalk':'completeTalk'),'memo-toggle',m.id):''}${act(t('remove'),'memo-delete',m.id,'danger')}</div>`;
 }
