@@ -13,7 +13,7 @@ const labels = {
   defaultColor:['默认推色','基本色','Default color'],
   groupName:['团名或艺人名','グループ・アーティスト名','Group or artist name'],
   addGroup:['添加团体','グループを追加','Add group'],
-  colorHint:['给团或艺人设专属色。未设置时，照片和 Live 使用默认色。','グループやアーティストごとに色を設定できます。未設定の場合は基本色を使います。','Choose colors for each artist or group. Unassigned shows and photos use the default.'],
+  colorHint:['基本色决定全局主题，也是未单独设置推色的艺人所用的颜色。重置基本色可恢复默认紫色。','基本色はアプリ全体と個別に色を設定していない推しに適用されます。基本色をリセットすると標準の紫に戻ります。','The base color sets the app theme and applies to artists without a custom color. Reset it to restore the default purple.'],
   resetColor:['清除','解除','Clear'], customColor:['自定义颜色','カスタムカラー','Custom color'],
   saveColors:['保存推色','カラーを保存','Save colors'],
   memories:['回忆','思い出','Memories'], recordDay:['记录这一天','この日を記録','Remember this day'],
