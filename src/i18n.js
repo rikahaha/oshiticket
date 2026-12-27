@@ -193,6 +193,7 @@ const words = {
  noMatches:['没有符合条件的演出','条件に一致する公演がありません','No matching shows'],
  mainNav:['主要导航','メインナビゲーション','Main navigation'],
  checkArtist:['请核对艺人候选。','出演者候補をご確認ください。','Please verify the suggested artist.'],
+ sameDayOnly:['只显示所选艺人都出演的日期','全員が出演する日だけ表示','Only days when all selected artists perform'],
  allDays:['全部','すべて','All'],
  today:['今天','今日','Today'], calendar:['月历','カレンダー','Calendar'], list:['我的 Live','マイライブ','My Lives'],
  add:['新增 Live','ライブを追加','Add Live'], edit:['编辑 Live','ライブを編集','Edit Live'], save:['保存 Live','保存','Save Live'],

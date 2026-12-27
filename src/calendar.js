@@ -1,6 +1,7 @@
 import {
   ticketMark,
   dayIndicators,
+  performerMarks,
   dot,
   calendarLegend,
 } from "./calendar-colors.js";
@@ -9,7 +10,39 @@ import { esc, weekRow } from "./ui.js?v=organizer1";
 import { button, heading } from "./controls.js";
 import { imageSource } from "./image-view.js";
 import { monthGrid } from "./recap.js?v=organizer1";
-import { matches, byShow, ticketDates } from "./domain.js?v=ink1";
+import { selectedArtist, byShow, ticketDates } from "./domain.js?v=ink1";
+function artistChips(names, filter, mode, t) {
+  if (!names.length) return "";
+  const selected = filter.calendar;
+  const chips = ["", ...names].map((name) => {
+    const active = name ? selected.includes(name) : !selected.length;
+    const mark = name
+      ? dot(performerMarks([name], memories.oshiColors)[0])
+      : "";
+    return `<button type="button" data-act="calendar-artist" data-key="${esc(name)}" aria-pressed="${active}" class="${active ? "chosen" : "soft"}">${mark}<span>${esc(name || t("allDays"))}</span>${active && name ? '<b aria-hidden="true">✓</b>' : ""}</button>`;
+  });
+  const toggle =
+    selected.length > 1 && mode !== "ticketDays"
+      ? `<label class="same-day"><input id="same-day" type="checkbox" ${filter.sameDay ? "checked" : ""}>${t("sameDayOnly")}</label>`
+      : "";
+  return `<div class="calendar-artists" role="group" aria-label="${t("artists")}">${chips.join("")}</div>${toggle}`;
+}
+
+// A shared date can span several venues. Ticket deadlines never count as appearances.
+function sharedDates(items, selected) {
+  const byDate = new Map();
+  for (const { date, artists } of items) {
+    if (!date) continue;
+    if (!byDate.has(date)) byDate.set(date, new Set());
+    for (const name of artists) byDate.get(date).add(name);
+  }
+  return new Set(
+    [...byDate]
+      .filter(([, names]) => selected.every((n) => names.has(n)))
+      .map(([date]) => date),
+  );
+}
+
 export function calendar({
   month,
   filter,
@@ -22,16 +55,27 @@ export function calendar({
   card,
   recordCard,
   liveSwitch,
-  artistFilter,
+  artistNames,
   empty,
 }) {
   const { days: monthDays } = monthGrid(month),
     offset = monthDays[0].cell;
   const items = lives
-    .filter((l) => matches(l, filter.calendar))
+    .filter(
+      (l) =>
+        !filter.calendar.length ||
+        l.artists.some((name) => selectedArtist(name, filter.calendar)),
+    )
     .sort((a, b) => byShow(a, b, filter.calendar));
+  const shared =
+    filter.sameDay && filter.calendar.length > 1 && mode !== "ticketDays"
+      ? sharedDates(items, filter.calendar)
+      : null;
+  const included = ({ date }) => !shared || shared.has(date);
   const shows =
-    mode === "ticketDays" ? [] : items.map((l) => ({ l, date: l.date }));
+    mode === "ticketDays"
+      ? []
+      : items.filter(included).map((l) => ({ l, date: l.date }));
   const tickets =
     mode === "showDays"
       ? []
@@ -45,6 +89,7 @@ export function calendar({
               time: at.slice(11),
             })),
           )
+          .filter(included)
           .sort((a, b) => a.time.localeCompare(b.time));
   const showsByDay = new Map(),
     marks = new Map();
@@ -66,7 +111,14 @@ export function calendar({
         dateLabel(date, { dateStyle: "full" }),
         ...new Set(
           entries.flatMap(({ l, k }) =>
-            k ? [t(k)] : [t("showDays"), ...l.artists],
+            k
+              ? [t(k)]
+              : [
+                  t("showDays"),
+                  ...l.artists.filter((name) =>
+                    selectedArtist(name, filter.calendar),
+                  ),
+                ],
           ),
         ),
       ].join(" · ");
@@ -105,7 +157,7 @@ export function calendar({
     `<div class="month-head">${heading(dateLabel(month + "-01", { year: "numeric", month: "long" }))}
   <div class="arrows">${button("‹", "prev", "soft", `aria-label="${t("prev")}"`)}${button("›", "following", "soft", `aria-label="${t("following")}"`)}</div></div>
   <div class="seg">${["allDays", "showDays", "ticketDays"].map((k) => button(t(k), "mode", mode === k ? "chosen" : "", `data-key="${k}" aria-pressed="${mode === k}"`)).join("")}</div>
-  ${artistFilter()}${weekRow(dateLabel)}
+  ${artistChips(artistNames(), filter, mode, t)}${weekRow(dateLabel)}
   <div class="grid">${"<span></span>".repeat(offset)}${days}</div>
   ${calendarLegend(t, memories.calendarColors)}
   <section><h2 class="accent">${dateShort(selected)} · ${t("selected")}</h2>
