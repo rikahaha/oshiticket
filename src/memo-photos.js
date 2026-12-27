@@ -99,7 +99,7 @@ export function addToCalendar(data,entries,asCover){
       const id=crypto.randomUUID();
       map.set(entry.index,id);
       photos.push({id,src:entry.src,date:m.date,artists:[m.artist],liveId:m.liveId,
-        category:'concertPhoto',received:'',note:'',credit:'',cover:false});
+        recapExcluded:m.recapFlags?.[entry.index]===true,category:'concertPhoto',received:'',note:'',credit:'',cover:false});
     }
     return map.get(entry.index);
   });
@@ -107,8 +107,43 @@ export function addToCalendar(data,entries,asCover){
     const map=added.get(m.id);
     if(!map)return m;
     const photoSlots=galleryEntries(data,m).map(e=>e.photo?.id||map.get(e.index)||null);
-    return {...m,photoSlots,images:m.images.filter((_,i)=>!map.has(i)),photoIds:[...(m.photoIds||[]),...map.values()]};
+    return {...m,photoSlots,recapFlags:m.images.map((_,i)=>m.recapFlags?.[i]===true).filter((_,i)=>!map.has(i)),images:m.images.filter((_,i)=>!map.has(i)),photoIds:[...(m.photoIds||[]),...map.values()]};
   });
   const cover=asCover&&ids[0];
   return {next:{...data,memos,photos:cover?chooseCover(photos,cover):photos},cover};
+}
+
+// Only a view over existing images. Calendar rows and memo attachments stay separate.
+export function calendarPhotos(data,month,artist=''){
+  const photos=data.photos.filter(p=>p.date.startsWith(month));
+  const attached=new Set();
+  const fromArtist=new Set();
+  for(const m of memoItems(data)){
+    for(const id of m.photoIds||[])if(m.artist===artist)fromArtist.add(id);
+    for(const id of Array.isArray(m.photoSlots)?m.photoSlots:[])if(id)attached.add(id);
+  }
+  const regular=[],linked=[];
+  for(const p of photos){
+    if(artist&&!p.artists.includes(artist)&&!fromArtist.has(p.id))continue;
+    (attached.has(p.id)?linked:regular).push(p);
+  }
+  const ids=new Set(photos.map(p=>p.id));
+  const result=regular.concat(linked);
+  for(const m of memoItems(data)){
+    if(!m.date.startsWith(month)||(artist&&artist!==m.artist))continue;
+    m.images.forEach((src,index)=>{
+      let id=JSON.stringify(['memo',m.id,index]);
+      while(ids.has(id))id='_'+id;
+      ids.add(id);
+      result.push({id,src,date:m.date,liveId:m.liveId,artists:[m.artist],category:'memoSource',
+        memoEntry:{memoId:m.id,index,src},recapExcluded:m.recapFlags?.[index]===true});
+    });
+  }
+  return result;
+}
+export function setRecapExcluded(data,photo,hidden){
+  if(!photo.memoEntry)return {...data,photos:data.photos.map(p=>p.id===photo.id?{...p,recapExcluded:hidden}:p)};
+  const {memoId,index}=photo.memoEntry;
+  return {...data,memos:memoItems(data).map(m=>m.id!==memoId?m:{...m,
+    recapFlags:m.images.map((_,i)=>i===index?hidden:m.recapFlags?.[i]===true)})};
 }

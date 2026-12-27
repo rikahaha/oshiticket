@@ -1,4 +1,7 @@
 const words = {
+ omitPhoto:['从月度回顾排除','月まとめから除外','Exclude from recap'],
+ restorePhoto:['恢复到月度回顾','月まとめに戻す','Include in recap'],
+ recapChoose:['点照片设为当天封面。排除只影响月度回顾，不会删除照片。','写真をタップしてこの日のカバーに設定。除外しても元の写真は残ります。','Tap a photo to set the day cover. Excluding it only affects the recap.'],
  coverChosen:['已设为当天封面','この日のカバーに設定済み','Day cover selected'],
  fromMemo:['从笔记选择','メモから選択','Choose from memos'],
  memoSource:['笔记照片','メモの写真','Memo photos'],
