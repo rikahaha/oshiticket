@@ -2,7 +2,7 @@ import {imageSource} from './image-view.js';
 import {isReference, resolveImage} from './database.js?v=storage4';
 import {exportPng} from './png-export.js?v=png1';
 import {colorsFor,marks,palette} from './colors.js?v=organizer1';
-import {organizerArtists,memoItems} from './organizer.js?v=organizer1';
+import {organizerArtists,artistScope,memoItems} from './organizer.js?v=organizer1';
 import {calendarPhotos,setRecapExcluded,memoCandidates,addToCalendar,dayMemos,affected,warning} from './memo-photos.js';
 import {unlinkPhoto,categories, reminderOptions, validMemoryDate, shiftMonth, groupMemories, summaryDays, chooseCover, removeMemory, validateMemories,anniversaryOccurs,nextAnniversary,calendarDayDifference} from './memories.js?v=organizer1';
 import {jstDate} from './domain.js?v=ink1';
@@ -74,12 +74,17 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   }
   const weekdays=()=>weekLabels(dateLabel);
   let listMode=false;
-  const matchesArtist=m=>!artist||m.artist===artist;
+  let scopeData,scopeName,scope;
+  function selectedScope(){
+    if(scopeData!==get()||scopeName!==artist){scopeData=get();scopeName=artist;scope=artistScope(scopeData,scopeName);}
+    return scope;
+  }
+  const matchesArtist=m=>selectedScope().owns(m.artist);
   function calendar() {
     const names=visibleArtists(organizerArtists(getLives(),get())).sort((a,b)=>a.localeCompare(b,language()));
     if(artist&&!names.includes(artist))artist='';
     const {days}=monthGrid(month),map=new Map(groups().map(g=>[g.date,g]));
-    const shows=getLives().filter(l=>l.date?.startsWith(month)&&(!artist||l.artists.includes(artist))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+    const shows=getLives().filter(l=>l.date?.startsWith(month)&&selectedScope().show(l)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
     const memoDays=new Set(memoItems(get()).filter(matchesArtist).map(m=>m.date));
     return `<div class="mem-calendar">
       <div class="mem-header">
@@ -540,7 +545,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
           if(groups().some(g=>g.date===day)) recapDate=day;
           repaint('back');return;
         }
-        if(artist && !photos[0].artists.includes(artist)) artist='';
+        if(artist && !selectedScope().photo(photos[0])) artist='';
         openDay(photos[0].date,['day','photo'].includes(photoReturn)?dayReturn:'');
         if(embedded&&embeddedRoot==='form') embeddedRoot='day';
         seed=null;

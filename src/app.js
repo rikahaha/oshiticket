@@ -15,7 +15,7 @@ import {organizerPages} from './organizer-pages.js';
 import {viewer,timetableView} from './viewers.js';
 import {storageMessage,report} from './errors.js';
 import {createScheduler} from './scheduler.js';
-import {ticketAccess,hasTicketAccess,parseTags,webUrl,profiles,memoItems,organizerArtists,deleteArtists,validateTicketAccess} from './organizer.js?v=organizer1';
+import {ticketAccess,hasTicketAccess,parseTags,webUrl,profiles,memoItems,organizerArtists,validGroup,deleteArtists,validateTicketAccess} from './organizer.js?v=organizer1';
 import {ticketEditor,profileEditor,memoTimeline,memoFilter,memoResults,memoEditor,memoDetail} from './organizer-ui.js?v=organizer1';
 import {colorsFor,marks,editColors,profileColor} from './colors.js?v=organizer1';
 import {memoryUI} from './memory-ui.js?v=storage4';
@@ -498,7 +498,7 @@ function render(preserveFocus=true,transition='') {
   const now=Date.now(), l=activeLive();
   const {wallet,walletAdd,oshiList,oshiDetail,memoArtistPicker}=organizer();
   const screens={today:()=>home({t,link,dots,dateShort,dateLabel,roundName,empty,listCards,expanded},now),
-    calendar:()=>calendar({month,filter,mode,selected,dateLabel,dateShort,t,roundName,card,recordCard,liveSwitch,artistFilter,empty}),list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section class="memory-memos"><div class="mem-day-head"><h2>'+t('allMemos')+'</h2>'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t,memory.matchesArtist)+'</section>':''),wallet,oshi:oshiList,'oshi-manage':manageArtists,'oshi-detail':oshiDetail,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t),'memo-artist':()=>memoArtistPicker()+`<form id="new-memo-artist" class="inline"><input name="name" required aria-label="${t('artists')}" placeholder="${t('artistHint')}"><button class="primary" type="submit">${t('addArtist')}</button></form>`,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,memoDateSeed||jstDate(),memoSeed,memoItems(memories),memories),'memo-detail':()=>memoDetail(withPhotos(memories,memoItems(memories).find(m=>m.id===memoId)),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true,{t,imageIndex,liveSummary}),timetable:()=>timetableView(l,{t,imageIndex,empty}),image:()=>viewer(l,false,{t,imageIndex,liveSummary})};
+    calendar:()=>calendar({month,filter,mode,selected,dateLabel,dateShort,t,roundName,card,recordCard,liveSwitch,artistFilter,empty}),list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section class="memory-memos"><div class="mem-day-head"><h2>'+t('allMemos')+'</h2>'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t,memory.matchesArtist)+'</section>':''),wallet,oshi:oshiList,'oshi-manage':manageArtists,'oshi-detail':oshiDetail,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t,visibleArtists(savedArtistNames())),'memo-artist':()=>memoArtistPicker()+`<form id="new-memo-artist" class="inline"><input name="name" required aria-label="${t('artists')}" placeholder="${t('artistHint')}"><button class="primary" type="submit">${t('addArtist')}</button></form>`,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,memoDateSeed||jstDate(),memoSeed,memoItems(memories),memories),'memo-detail':()=>memoDetail(withPhotos(memories,memoItems(memories).find(m=>m.id===memoId)),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true,{t,imageIndex,liveSummary}),timetable:()=>timetableView(l,{t,imageIndex,empty}),image:()=>viewer(l,false,{t,imageIndex,liveSummary})};
   const memoryPage=(!view&&page==='memories')||view==='memory-live';
   const nestedMemory=memoryPage&&memory.hasBack();
   const route=memoryPage?JSON.stringify([page,view,view==='memory-live'?current:'',memory.navigationKey()]):JSON.stringify([page,view,view?current:'',view==='round'?currentRound:'',view.startsWith('oshi')||view==='profile-form'?oshiName:'',view.startsWith('memo')?memoId||oshiName:'']);
@@ -660,7 +660,8 @@ root.addEventListener('click',event=>{
       memoOriginArtist=oshiName;memoDateSeed=act==='day-memo'?date:'';
       memoId='';memoReturn=view;memoArtistReturn=view;memoFormBack=view;memoSeed=act==='live-memo'?current:act==='day-memo'?value:'';
       const picked=act!=='live-memo'&&memory.selectedArtist();
-      const names=picked?[picked]:lives.find(l=>l.id===memoSeed)?.artists||[];
+      const acts=lives.find(l=>l.id===memoSeed)?.artists||[];
+      const names=picked?[picked]:visibleArtists([...new Set([...acts,...profiles(memories).filter(p=>p.group&&acts.includes(p.group)).map(p=>p.name)])]);
       if(names.length===1){oshiName=names[0];navigate('memo-form');}else navigate('memo-artist');
       break;
     }
@@ -858,6 +859,7 @@ root.addEventListener('touchend',e=>{
 root.addEventListener('keydown',e=>{if(e.target.id==='artist-input'&&e.key==='Enter'){e.preventDefault();addArtist();}});
 root.addEventListener('input',e=>{
   markDirty();
+  if(e.target.name==='profileName')e.target.form.elements.profileGroup.setCustomValidity('');
   if(['access-form','profile-form','memo-form'].includes(e.target.form?.id))e.target.setCustomValidity?.('');
   if(e.target.form?.id==='live-form' && e.target.name) {
     e.target.dataset.manual='1';
@@ -919,7 +921,9 @@ root.addEventListener('submit',e=>{
         const l=activeLive(),add=(await images('ticketImages')).map(i=>({...i,kind:'ticket'}));await update(l.id,{ticketAccess:a,images:[...l.images,...add]});navigate(accessReturn==='wallet-add'?'':accessReturn,true);});
     } else if(form.id==='profile-form') {
       const name=get('profileName');if(!name||(!oshiName&&savedArtistNames().includes(name))){form.elements.profileName.setCustomValidity(t('profileExists'));form.elements.profileName.reportValidity();return;}
-      run(async()=>{const old=profiles(memories).find(p=>p.name===name);const uploaded=await images('profilePhoto');const p={name,since:get('oshiSince'),bio:get('profileBio'),avatar:uploaded[0]?.src||(f.has('removeAvatar')?'':old?.avatar||'')};const colors=new Map(Object.entries(memories.oshiColors||{}));
+      const group=get('profileGroup');
+      if(!validGroup(memories,name,group)){form.elements.profileGroup.setCustomValidity(t('invalidGroup'));form.elements.profileGroup.reportValidity();return;}
+      run(async()=>{const old=profiles(memories).find(p=>p.name===name);const uploaded=await images('profilePhoto');const p={...old,name,group,since:get('oshiSince'),bio:get('profileBio'),avatar:uploaded[0]?.src||(f.has('removeAvatar')?'':old?.avatar||'')};const colors=new Map(Object.entries(memories.oshiColors||{}));
         if(get('profileColor'))colors.set(name,get('profileColor'));else colors.delete(name);
         await saveOrganizer({...memories,oshiColors:Object.fromEntries(colors),profiles:[...profiles(memories).filter(p=>p.name!==name),p]});oshiName=name;navigate('oshi-detail');});
     } else {

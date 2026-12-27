@@ -1,7 +1,7 @@
 import {esc} from './ui.js?v=organizer1';
 import {imageSource} from './image-view.js';
 import {chooseCover,removeMemory} from './memories.js?v=organizer1';
-import {memoItems,sortMemos} from './organizer.js?v=organizer1';
+import {artistScope,memoItems,sortMemos} from './organizer.js?v=organizer1';
 
 export function linkedPhotos(data,memo){
   const ids=new Set(memo?.photoIds);
@@ -24,11 +24,12 @@ export function photoPicker(data,t,liveId,ids=[],date){
     <div class="memo-photo-grid" ${on?'':'hidden'}>${photos.map((p,i)=>`<label><img ${imageSource(p.src)} alt="${esc(t(p.category))} ${i+1}" loading="lazy"><input type="checkbox" name="photoIds" value="${esc(p.id)}" ${selected.has(p.id)?'checked':''}></label>`).join('')}</div>`;
 }
 export function dayMemos(data,lives,date,t,photos,artist='',renderPhotos=null){
-  const memos=sortMemos(memoItems(data).filter(m=>!artist||m.artist===artist));
+  const scope=artistScope(data,artist);
+  const memos=sortMemos(memoItems(data).filter(m=>scope.owns(m.artist)));
   const known=new Set(lives.map(l=>l.id));
   const ids=new Set(photos.map(p=>p.liveId).filter(Boolean));
   for(const m of memos)if(m.date===date&&m.liveId)ids.add(m.liveId);
-  const shows=lives.filter(l=>ids.has(l.id)||(l.date===date&&(!artist||l.artists.includes(artist)||memos.some(m=>m.liveId===l.id))));
+  const shows=lives.filter(l=>ids.has(l.id)||(l.date===date&&(scope.show(l)||memos.some(m=>m.liveId===l.id))));
   const section=(liveId,title,subtitle='')=>{
     const items=memos.filter(m=>liveId?m.liveId===liveId:!known.has(m.liveId)&&m.date===date);
     const group=photos.filter(p=>liveId?p.liveId===liveId:!known.has(p.liveId));
@@ -84,7 +85,8 @@ export function galleryEntries(data,m){
   return items;
 }
 export function memoCandidates(data,date,artist='',liveId=''){
-  return memoItems(data).filter(m=>m.date===date&&(!artist||m.artist===artist)&&(!liveId||liveId===m.liveId))
+  const scope=artistScope(data,artist);
+  return memoItems(data).filter(m=>m.date===date&&scope.owns(m.artist)&&(!liveId||liveId===m.liveId))
     .flatMap(m=>m.images.map((src,index)=>({src,index,memoId:m.id,title:m.title,artist:m.artist})));
 }
 export function addToCalendar(data,entries,asCover){
@@ -116,21 +118,22 @@ export function addToCalendar(data,entries,asCover){
 // Only a view over existing images. Calendar rows and memo attachments stay separate.
 export function calendarPhotos(data,month,artist=''){
   const photos=data.photos.filter(p=>p.date.startsWith(month));
+  const scope=artistScope(data,artist);
   const attached=new Set();
   const fromArtist=new Set();
   for(const m of memoItems(data)){
-    for(const id of m.photoIds||[])if(m.artist===artist)fromArtist.add(id);
+    for(const id of m.photoIds||[])if(scope.owns(m.artist))fromArtist.add(id);
     for(const id of Array.isArray(m.photoSlots)?m.photoSlots:[])if(id)attached.add(id);
   }
   const regular=[],linked=[];
   for(const p of photos){
-    if(artist&&!p.artists.includes(artist)&&!fromArtist.has(p.id))continue;
+    if(!scope.photo(p)&&!fromArtist.has(p.id))continue;
     (attached.has(p.id)?linked:regular).push(p);
   }
   const ids=new Set(photos.map(p=>p.id));
   const result=regular.concat(linked);
   for(const m of memoItems(data)){
-    if(!m.date.startsWith(month)||(artist&&artist!==m.artist))continue;
+    if(!m.date.startsWith(month)||!scope.owns(m.artist))continue;
     m.images.forEach((src,index)=>{
       let id=JSON.stringify(['memo',m.id,index]);
       while(ids.has(id))id='_'+id;
