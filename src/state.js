@@ -3,9 +3,8 @@ import {
   isReference,
   readSnapshot,
   restore,
-  write,
-  writeMemories,
 } from "./database.js?v=storage4";
+import { linkArtists } from "./identity.js";
 import { exportBackup } from "./storage.js?v=storage4";
 import { validateOrganizer } from "./organizer.js?v=organizer1";
 
@@ -14,22 +13,23 @@ import { validateOrganizer } from "./organizer.js?v=organizer1";
 export let lives = [],
   memories = { photos: [], anniversaries: [] };
 export async function loadState() {
-  ({ lives, memories } = await readView());
+  const view = await readView();
+  ({ lives, memories } = linkArtists(view.lives, view.memories, true));
 }
 export async function saveMemories(next) {
-  await writeMemories(next);
-  await loadState();
+  await replaceAll(lives, next);
 }
 export function saveOrganizer(next) {
   validateOrganizer(next, isReference);
   return saveMemories(next);
 }
 export async function commit(next) {
-  await write(next);
-  await loadState();
+  await replaceAll(next, memories);
 }
 export async function replaceAll(next, diary) {
-  await restore(next, diary);
+  const linked = linkArtists(next, diary, !diary.artistDirectory);
+  validateOrganizer(linked.memories, isReference);
+  await restore(linked.lives, linked.memories);
   await loadState();
 }
 export async function backup() {

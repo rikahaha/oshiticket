@@ -19,7 +19,7 @@ export function marks(colors) {
     .map(c=>`<i style="--oshi:${c}"></i>`).join('')+'</span>';
 }
 
-export function editColors({names,colors,t,esc,save,preview=()=>{}}) {
+export function editColors({names,colors,t,esc,save,resolveName=n=>n,preview=()=>{}}) {
   const opener = document.activeElement, focusRoot = document.querySelector('#app');
   const focused=focusRoot?captureFocus(focusRoot,opener):null;
   const draft = new Map(Object.entries(colors || {}));
@@ -38,7 +38,7 @@ export function editColors({names,colors,t,esc,save,preview=()=>{}}) {
   for (const name of groups) addRow(name);
   dialog.querySelector('form').onsubmit = e=>{
     e.preventDefault();
-    const input = e.target.querySelector('input'), name = input.value.trim();
+    const input = e.target.querySelector('input'), name = resolveName(input.value.trim());
     if (!name) return;
     if (!groups.has(name)) {
       groups.add(name);

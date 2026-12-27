@@ -294,3 +294,6 @@ button.oshi-settings,.memo-source summary,.memo-cover.soft{display:flex;align-it
 .profile-name{display:flex;gap:.25rem;align-items:center}
 .profile-name h1{min-width:0;overflow-wrap:anywhere;margin:0}
 .profile-name button{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;color:var(--purple);background:var(--soft-surface)}
+#merge-artist fieldset{min-width:0;border:1px solid var(--line);border-radius:var(--radius-card);margin-block:.75rem}
+#merge-artist label{overflow-wrap:anywhere;white-space:pre-wrap;min-height:44px}
+#merge-artist .oshi-avatar{width:4rem;height:4rem}
