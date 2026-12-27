@@ -1,4 +1,5 @@
 import { palette, valid, colorsFor } from "./colors.js?v=organizer1";
+import { selectedArtist } from "./domain.js?v=ink1";
 import { button } from "./controls.js";
 export const defaultTicket = "#4086D6";
 export function ticketColor(prefs = {}) {
@@ -16,7 +17,11 @@ export function ticketColor(prefs = {}) {
 }
 
 export function performerMarks(artists, oshi, focus) {
-  const names = focus && artists.includes(focus) ? [focus] : artists;
+  const names = Array.isArray(focus)
+    ? artists.filter((name) => selectedArtist(name, focus))
+    : focus && artists.includes(focus)
+      ? [focus]
+      : artists;
   return [...new Set(names.length ? names : [""])].map((name) => ({
     name,
     kind: "showDays",
@@ -69,7 +74,13 @@ export function dayIndicators(entries, prefs, oshi, focus) {
         artists.set(mark.name, mark);
     }
   }
-  const marks = [...artists.values()];
+  // Keep selected colors in a consistent order across dates and venues.
+  const marks =
+    Array.isArray(focus) && focus.length
+      ? focus
+          .filter((name) => artists.has(name))
+          .map((name) => artists.get(name))
+      : [...artists.values()];
   // Reserve a slot for the ticket ring, and one for the overflow count when needed.
   const capacity = 3 - Number(!!ticket);
   const visible =
