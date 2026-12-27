@@ -567,7 +567,7 @@ root.addEventListener('gallerychange',updateCover);
 function refreshMemoList(){
   const list=root.querySelector('#memo-results');
   if(!list) return;
-  list.innerHTML=memoResults(memoItems(memories).filter(m=>m.artist===oshiName),memoFilter(oshiName),lives,t);
+  list.innerHTML=memoResults(memoItems(memories).filter(m=>m.artist===oshiName),memoFilter(oshiName),lives,t,memories);
   loadImages(root);
 }
 root.addEventListener('input',event=>{

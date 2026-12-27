@@ -131,7 +131,7 @@ export function organizerPages({
          .map((p) => `<img ${imageSource(p.src)} alt="" loading="lazy">`)
          .join("")}</button></section>`
      : ""
- }${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section>${memoBrowser(items, oshiName, lives, t)}</section>`;
+ }${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section>${memoBrowser(items, oshiName, lives, t, memories)}</section>`;
   }
   function memoArtistPicker() {
     return (
