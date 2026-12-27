@@ -123,15 +123,8 @@ export function organizerPages({
         photos.some((p) => p.id === a.photoId),
     );
     return `<div class="profile-hero">${avatar ? `<img class="oshi-avatar" ${imageSource(avatar)} alt="">` : `<span class="oshi-avatar avatar-fallback">${esc([...oshiName][0] || "♡")}</span>`}<div>${heading(oshiName)}${p?.since ? meta(t("fanDays").replace("{n}", Math.max(0, Math.round((Date.parse(jstDate()) - Date.parse(p.since)) / 86400000)))) : ""}</div></div>
- <p class="notes">${esc(p?.bio || "")}</p><div class="profile-stats"><div><strong>${lives.filter((l) => l.artists.includes(oshiName) && archived(l, Date.now()) && !l.notGoing).length}</strong><small>${t("liveTab")}</small></div><div><strong>${memories.photos.filter((p) => p.artists.includes(oshiName)).length}</strong><small>${t("memoryPhotos")}</small></div><div><strong>${items.length}</strong><small>${t("memoTab")}</small></div></div>
- <div class="actions">${button(t("newMemo"), "memo-new", "primary")}${button(t("editProfile"), "profile-edit", "soft")}${button(t("oshi"), "oshi", "soft")}</div>${
-   photos.length
-     ? `<section><h2>${t("memories")}</h2><button type="button" class="oshi-gallery" data-act="oshi-memory" aria-label="${esc(t("memories"))}">${photos
-         .slice(-3)
-         .map((p) => `<img ${imageSource(p.src)} alt="" loading="lazy">`)
-         .join("")}</button></section>`
-     : ""
- }${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section>${memoBrowser(items, oshiName, lives, t, memories)}</section>`;
+ <p class="notes">${esc(p?.bio || "")}</p><div class="profile-stats"><div><strong>${lives.filter((l) => l.artists.includes(oshiName) && archived(l, Date.now()) && !l.notGoing).length}</strong><small>${t("liveTab")}</small></div><button type="button" data-act="oshi-memory"><strong>${photos.length}</strong><small>${t("memoryPhotos")}</small></button><div><strong>${items.length}</strong><small>${t("memoTab")}</small></div></div>
+ <div class="actions">${button(t("newMemo"), "memo-new", "primary")}${button(t("editProfile"), "profile-edit", "soft")}${button(t("oshi"), "oshi", "soft")}</div>${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section>${memoBrowser(items, oshiName, lives, t, memories)}</section>`;
   }
   function memoArtistPicker() {
     return (
