@@ -49,3 +49,16 @@ export function validateOrganizer(data, stored = () => false) {
     }
   }
 }
+
+// Remove structured artist records without deleting shared shows or calendar photos.
+export function deleteArtists(lives,data,names){
+ const removed=new Set(names.filter(Boolean));
+ const keep=name=>!removed.has(name);
+ const untag=item=>({...item,artists:item.artists.filter(keep)});
+ return {
+  lives:lives.map(l=>({...untag(l),...(l.appearances?{appearances:l.appearances.filter(a=>keep(a.artist))}:{})})),
+  memories:{...data,photos:data.photos.map(untag),profiles:profiles(data).filter(p=>keep(p.name)),
+   memos:memoItems(data).filter(m=>keep(m.artist)),
+   oshiColors:Object.fromEntries(Object.entries(data.oshiColors||{}).filter(([name])=>keep(name)))}
+ };
+}

@@ -15,9 +15,9 @@ import {organizerPages} from './organizer-pages.js';
 import {viewer,timetableView} from './viewers.js';
 import {storageMessage,report} from './errors.js';
 import {createScheduler} from './scheduler.js';
-import {ticketAccess,hasTicketAccess,parseTags,webUrl,profiles,memoItems,organizerArtists,validateTicketAccess} from './organizer.js?v=organizer1';
+import {ticketAccess,hasTicketAccess,parseTags,webUrl,profiles,memoItems,organizerArtists,deleteArtists,validateTicketAccess} from './organizer.js?v=organizer1';
 import {ticketEditor,profileEditor,memoTimeline,memoFilter,memoResults,memoEditor,memoDetail} from './organizer-ui.js?v=organizer1';
-import {colorsFor,marks,editColors} from './colors.js?v=organizer1';
+import {colorsFor,marks,editColors,profileColor} from './colors.js?v=organizer1';
 import {memoryUI} from './memory-ui.js?v=storage4';
 import {memoryLabel} from './memory-labels.js?v=ui3';
 import {roundPhase,statuses,methods,nodes,pickupNodes,roundFields,roundTemplate,purchased,pending,jstDate,archived,matches,byShow,artistSlots,instant} from './domain.js?v=ink1';
@@ -47,7 +47,11 @@ const link = (url,label,cls = 'soft') => {
 const dateLabel = (date, options) => !date ? "—" : new Intl.DateTimeFormat(lang,{...options,timeZone:'UTC'}).format(new Date(date+'T00:00Z'));
 const dateShort = date => dateLabel(date,{month:'numeric',day:'numeric'});
 const dots = (artists,focus='')=>marks(colorsFor(memories.oshiColors,artists,focus));
-const artistNames = () => [...new Set(lives.flatMap(l => l.artists))].sort((a,b) => a.localeCompare(b,lang));
+function visibleArtists(names){
+  const hidden=hiddenArtists();
+  return names.filter(name=>!hidden.has(name));
+}
+const artistNames = () => visibleArtists([...new Set(lives.flatMap(l => l.artists))]).sort((a,b) => a.localeCompare(b,lang));
 const savedArtistNames = () => organizerArtists(lives,memories);
 const artistFilter = () => `<select class="artist-filter" id="artist-filter" aria-label="${t('artists')}"><option value="">${t('all')}</option>${artistNames().map(a=>`<option ${a===filter[page]?'selected':''}>${esc(a)}</option>`).join('')}</select>`;
 const activeLive = () => lives.find(l => l.id === current);
@@ -76,7 +80,7 @@ const card = (l, where, marker='') => recordCard(l, {marker,
 const listCards = (items,where) => items.length ? items.map(l=>card(l,where)).join('') : empty('none');
 const memory = memoryUI({
   root,t,esc,dateLabel,language:()=>lang,get:()=>memories,getLives:()=>lives,drawScreen:render,run,onExit:()=>navigate(page==='oshi'?'oshi-detail':'detail',true),
-  save:saveMemories
+  save:saveMemories,visibleArtists
 });
 const liveSwitch=()=>`<div class="seg live-switch">${['calendar','list'].map(k=>button(t(k),'live-switch',page===k?'chosen':'',`data-key="${k}" aria-pressed="${page===k}"`)).join('')}</div>`;
 function myList(now) {
@@ -469,13 +473,13 @@ function manageArtists(){
     const rows=names.filter(n=>hidden.has(n)===removed);
     if(!rows.length)return '';
     return '<section class="entry-prefs"><h2>'+t(removed?'removedArtists':'oshiTab')+'</h2>'+rows.map(n=>`<label><input type="checkbox" value="${esc(n)}"><span>${esc(n)}</span></label>`).join('')+
-      button(t(removed?'restoreArtists':'removeArtists'),removed?'artist-restore':'artist-hide',removed?'soft':'danger','disabled')+'</section>';
+      button(t(removed?'restoreArtists':'removeArtists'),removed?'artist-restore':'artist-hide','soft','disabled')+' '+button(t('deleteArtists'),'artist-delete','danger','disabled')+'</section>';
   };
   return heading(t('manageArtists'),t('artistVisibility'))+'<div id="artist-manager">'+group(false)+group(true)+'</div>';
 }
 root.addEventListener('change',e=>{
   const section=e.target.closest?.('#artist-manager section');
-  if(section)section.querySelector('button').disabled=!section.querySelector('input:checked');
+  if(section)for(const action of section.querySelectorAll('button'))action.disabled=!section.querySelector('input:checked');
 });
 const organizer=()=>organizerPages({t,lang,empty,dateLabel,dateShort,statusBadge,primaryStatus,showButton,savedArtistNames,hidden:hiddenArtists(),oshiName,walletMode,ticketSearch});
 const loadImages=imageLoader(error=>report(root,storageMessage(error,t)));
@@ -488,6 +492,7 @@ function refreshDue(){
   } else if(!view||view==='detail') render();
 }
 function render(preserveFocus=true,transition='') {
+  if((page==='calendar'||page==='list')&&filter[page]&&!artistNames().includes(filter[page]))filter[page]='';
   if(!document.querySelector('.oshi-dialog')) theme.setBase(memories.oshiColors?.['']);
   const focused=preserveFocus?captureFocus(root,document.activeElement):null;
   const now=Date.now(), l=activeLive();
@@ -506,6 +511,7 @@ function render(preserveFocus=true,transition='') {
   ${navigationHeader({mode:navMode,backLabel:t('back'),backTarget:nestedMemory?'memory':'app',settingsLabel:t('settings'),showSettings:!view&&(!memoryPage||memory.canOpenSettings())})}
   <main>${!view&&page==='today'?guide.home():''}${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
   ${view||nestedMemory?'':`<footer>${['today','calendar','list'].includes(page)?`<div class="add-row">${button('＋ '+t('add'),'add','primary')}</div>`:''}${primaryNavigation([{key:'today',text:t('homeTab'),icon:'today'},{key:liveTab,text:t('liveTab'),icon:'live'},{key:'wallet',text:t('walletTab'),icon:'wallet'},{key:'oshi',text:t('oshiTab'),icon:'oshi'},{key:'memories',text:t('memoryTab'),icon:'memories'}],page,t('mainNav'))}</footer>`}</div>`;
+  if(view==='profile-form')profileColor(root.querySelector('[name=profileColor]'),memories.oshiColors,oshiName,t,esc);
   const editor=root.querySelector('#live-form');
   if(editor){
     applyFields(root.querySelector('main'),t);
@@ -620,6 +626,20 @@ root.addEventListener('click',event=>{
     case 'access-edit': accessReturn=view;current=id;navigate('access-edit');break;
     case 'platform-tag': {const el=root.querySelector('[name=platformTags]');el.value=[...new Set([...parseTags(el.value),value])].join(', ');el.focus();break;}
     case 'oshi-manage': navigate('oshi-manage');break;
+    case 'artist-delete': {
+      const names=[...b.closest('section').querySelectorAll('input:checked')].map(el=>el.value);
+      if(!names.length||!confirm(t('deleteArtists')+'?\n'+names.join('、')+'\n'+t('deleteArtistsHint')))break;
+      run(async()=>{
+        const next=deleteArtists(lives,memories,names);
+        await replaceAll(next.lives,next.memories);
+        const hidden=hiddenArtists();
+        for(const name of names)hidden.delete(name);
+        try{localStorage.setItem(hiddenKey,JSON.stringify([...hidden]));}catch{notice=t('error');}
+        if(names.includes(oshiName))oshiName='';
+        navigate('',true);
+      });
+      break;
+    }
     case 'artist-hide': case 'artist-restore': {
       const selected=[...b.closest('section').querySelectorAll('input:checked')].map(el=>el.value);
       const hide=act==='artist-hide';
@@ -702,7 +722,7 @@ root.addEventListener('click',event=>{
       break;
     }
     case 'oshi':
-      editColors({names:savedArtistNames(),colors:memories.oshiColors,t,esc,
+      editColors({names:visibleArtists(savedArtistNames()),colors:memories.oshiColors,t,esc,
         preview:(...args)=>theme.setBase(args.length?args[0]:memories.oshiColors?.['']),
         save:async oshiColors=>{
           const next={...memories,oshiColors};
@@ -899,7 +919,9 @@ root.addEventListener('submit',e=>{
         const l=activeLive(),add=(await images('ticketImages')).map(i=>({...i,kind:'ticket'}));await update(l.id,{ticketAccess:a,images:[...l.images,...add]});navigate(accessReturn==='wallet-add'?'':accessReturn,true);});
     } else if(form.id==='profile-form') {
       const name=get('profileName');if(!name||(!oshiName&&savedArtistNames().includes(name))){form.elements.profileName.setCustomValidity(t('profileExists'));form.elements.profileName.reportValidity();return;}
-      run(async()=>{const old=profiles(memories).find(p=>p.name===name);const uploaded=await images('profilePhoto');const p={name,since:get('oshiSince'),bio:get('profileBio'),avatar:uploaded[0]?.src||(f.has('removeAvatar')?'':old?.avatar||'')};await saveOrganizer({...memories,profiles:[...profiles(memories).filter(p=>p.name!==name),p]});oshiName=name;navigate('oshi-detail');});
+      run(async()=>{const old=profiles(memories).find(p=>p.name===name);const uploaded=await images('profilePhoto');const p={name,since:get('oshiSince'),bio:get('profileBio'),avatar:uploaded[0]?.src||(f.has('removeAvatar')?'':old?.avatar||'')};const colors=new Map(Object.entries(memories.oshiColors||{}));
+        if(get('profileColor'))colors.set(name,get('profileColor'));else colors.delete(name);
+        await saveOrganizer({...memories,oshiColors:Object.fromEntries(colors),profiles:[...profiles(memories).filter(p=>p.name!==name),p]});oshiName=name;navigate('oshi-detail');});
     } else {
       if(!checkLink(['memoLink']))return;
       run(async()=>{const old=memoItems(memories).find(m=>m.id===memoId),remove=f.getAll('removeImage').map(Number),uploaded=await images('memoImages');

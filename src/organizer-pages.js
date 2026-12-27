@@ -122,19 +122,20 @@ export function organizerPages({
         lives.some((l) => l.id === a.liveId && l.artists.includes(oshiName)) ||
         photos.some((p) => p.id === a.photoId),
     );
-    return `<div class="profile-hero">${avatar ? `<img class="oshi-avatar" ${imageSource(avatar)} alt="">` : `<span class="oshi-avatar avatar-fallback">${esc([...oshiName][0] || "♡")}</span>`}<div>${heading(oshiName)}${p?.since ? meta(t("fanDays").replace("{n}", Math.max(0, Math.round((Date.parse(jstDate()) - Date.parse(p.since)) / 86400000)))) : ""}</div></div>
+    return `<div class="profile-hero">${avatar ? `<img class="oshi-avatar" ${imageSource(avatar)} alt="">` : `<span class="oshi-avatar avatar-fallback">${esc([...oshiName][0] || "♡")}</span>`}<div><div class="profile-name">${heading(oshiName)}<button type="button" data-act="profile-edit" aria-label="${esc(t("editProfile"))}"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></button></div>${p?.since ? meta(t("fanDays").replace("{n}", Math.max(0, Math.round((Date.parse(jstDate()) - Date.parse(p.since)) / 86400000)))) : ""}</div></div>
  <p class="notes">${esc(p?.bio || "")}</p><div class="profile-stats"><div><strong>${lives.filter((l) => l.artists.includes(oshiName) && archived(l, Date.now()) && !l.notGoing).length}</strong><small>${t("liveTab")}</small></div><button type="button" data-act="oshi-memory"><strong>${photos.length}</strong><small>${t("memoryPhotos")}</small></button><div><strong>${items.length}</strong><small>${t("memoTab")}</small></div></div>
- <div class="actions">${button(t("newMemo"), "memo-new", "primary")}${button(t("editProfile"), "profile-edit", "soft")}${button(t("oshi"), "oshi", "soft")}</div>${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section>${memoBrowser(items, oshiName, lives, t, memories)}</section>`;
+ <div class="actions">${button(t("newMemo"), "memo-new", "primary")}</div>${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section>${memoBrowser(items, oshiName, lives, t, memories)}</section>`;
   }
   function memoArtistPicker() {
+    const names = savedArtistNames().filter((name) => !hidden.has(name));
     return (
       heading(t("memoArtist")) +
-      savedArtistNames()
+      names
         .map((a) =>
           button(a, "memo-artist", "soft wide", `data-value="${esc(a)}"`),
         )
         .join("") +
-      (!savedArtistNames().length ? empty("noOshi") : "")
+      (!names.length ? empty("noOshi") : "")
     );
   }
   return {

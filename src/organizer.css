@@ -291,3 +291,6 @@ button.oshi-settings,.memo-source summary,.memo-cover.soft{display:flex;align-it
 .recap-choice b{position:absolute;right:.35em;bottom:.35em;background:var(--action);color:var(--action-ink);border-radius:50%;padding:.2em .4em}
 .recap-choice button:disabled{opacity:.38}
 .recap-choice button.text{font-size:.8rem;white-space:normal;padding-inline:0;color:var(--purple)}
+.profile-name{display:flex;gap:.25rem;align-items:center}
+.profile-name h1{min-width:0;overflow-wrap:anywhere;margin:0}
+.profile-name button{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;color:var(--purple);background:var(--soft-surface)}
