@@ -91,7 +91,7 @@ export function organizerPages({
             .sort(byShow)
             .map(
               (l) =>
-                `<article class="card"><div><strong>${esc(l.name)}</strong>${meta(dateShort(l.date), l.venue)}</div>${button(t("addTicket"), "access-edit", "soft", idAttr(l))}</article>`,
+                `<article class="card ticket-choice"><div><strong>${esc(l.name)}</strong>${meta(dateShort(l.date), l.venue)}</div>${button(t("ticketAddShort"), "access-edit", "soft", `${idAttr(l)} aria-label="${esc(t("addTicket") + " · " + l.name)}"`)}</article>`,
             )
             .join("")
         : empty("noTicketLive")) +

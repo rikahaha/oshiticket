@@ -127,6 +127,7 @@ const words = {
  walletAll:["全部", "すべて", "All"],
  walletUpcoming:["近期", "近日公演", "Upcoming"],
  walletPast:["过去", "過去", "Past"],
+ ticketAddShort:["＋ 添加", "＋ 追加", "+ Add"],
  addTicket:["添加票券", "チケットを追加", "Add ticket"],
  chooseTicketLive:["选择关联演出", "ライブを選択", "Choose a Live"],
  newProfile:["添加推し", "推しを追加", "Add oshi"],

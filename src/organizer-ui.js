@@ -17,9 +17,8 @@ export function ticketEditor(l,t,knownPlatforms) {
  return title(t('editAccess'))+meta(l.name)+`<form id="access-form">
  ${field(t,'platformTags',a.platforms.join(', '))}
  <div class="chips platform-options">${[...new Set([...platformSuggestions,...knownPlatforms])].map(p=>act(p,'platform-tag',p,'soft')).join('')}</div>
- ${field(t,'ticketLink',a.url,{type:'url'})}${field(t,'appName',a.app)}
- ${field(t,'appLink',a.appUrl,{type:'url'})}<small>${esc(t('appLinkHelp'))}</small>
- ${field(t,'entryNumber',a.number)}${field(t,'entryNotes',a.instructions,{multiline:true,attrs:'rows="3"'})}
+ ${field(t,'ticketLink',a.url,{type:'url'})}
+ ${field(t,'entryNumber',a.number)}
  ${upload(t,'ticketImages',true)}${l.images.some(i=>i.kind==='ticket')?`<small>${esc(t('keepTicketImages'))}</small>`:''}
  ${submit(t)}</form>`;
 }

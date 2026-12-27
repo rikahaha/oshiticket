@@ -297,3 +297,20 @@ button.oshi-settings,.memo-source summary,.memo-cover.soft{display:flex;align-it
 #merge-artist fieldset{min-width:0;border:1px solid var(--line);border-radius:var(--radius-card);margin-block:.75rem}
 #merge-artist label{overflow-wrap:anywhere;white-space:pre-wrap;min-height:44px}
 #merge-artist .oshi-avatar{width:4rem;height:4rem}
+#merge-artist{
+  --dialog-space:clamp(.875rem,4.5vi,1.375rem);
+  inline-size:min(28.75rem,100% - 2 * var(--page-inset));
+  max-inline-size:calc(100% - 2 * var(--page-inset));
+  max-block-size:calc(100dvh - 2 * var(--page-inset) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  padding:0;overflow:auto;scroll-padding:var(--dialog-space);
+}
+#merge-artist form{margin:0;padding:var(--dialog-space);display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;overflow-wrap:anywhere}
+#merge-artist :is(p,fieldset,.actions){margin:0}
+#merge-artist .actions{display:flex;flex-wrap:wrap;gap:.75rem}
+#merge-artist .actions button{flex:1 1 auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#merge-artist .actions .primary{flex-grow:2}
+.ticket-choice{display:grid;grid-template-columns:minmax(0,2fr) minmax(min(5em,100%),1fr);gap:.75rem;align-items:center}
+.ticket-choice>div{min-inline-size:0;overflow-wrap:anywhere}
+.ticket-choice strong,.ticket-choice small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.45}
+.ticket-choice small{margin-block-start:.3em}
+.ticket-choice button{inline-size:100%;padding-inline:.35em;font-size:.92rem;white-space:nowrap}
