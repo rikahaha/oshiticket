@@ -97,13 +97,17 @@ h2{font-size:1.1rem;letter-spacing:-.026em;margin-bottom:12px}
 @media(max-height:450px){.batch-bar{position:static}}
 .seg.wallet-switch button{flex:1 1 auto;padding-inline:6px;overflow-wrap:normal}
 .seg.wallet-switch button:first-child{flex-grow:1.3}
-.detail-toolbar button{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
-:lang(ja) .detail-toolbar button{flex:1 0 8em}
+.live-title,.ticket-heading{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.live-title{align-items:flex-start}
+.live-title h1,.ticket-heading h2{min-width:0;overflow-wrap:anywhere;margin:0}
+.ticket-heading{justify-content:space-between}
+.ticket-heading:has(button){margin-block:-.5rem .25rem}
+.edit-icon svg,.detail-toolbar svg{width:1.2rem;height:1.2rem;flex:none}
+.detail-toolbar button{display:flex;align-items:center;justify-content:center;gap:.4em;min-width:0;padding:.5rem .25rem;font-size:clamp(.82rem,3.8vw,1rem);white-space:nowrap;background:var(--lavender);color:var(--purple)}
+.detail-toolbar + .detail-section{margin-top:1rem}
 main :is(button,a,input,select,textarea,summary){scroll-margin-block:80px 145px}
 @media(max-width:360px){
   .seg.wallet-switch button{padding-inline:4px;font-size:.9rem}
-  .detail-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .detail-toolbar button{padding-inline:5px}
 }
 @media(max-width:19rem){.seg.wallet-switch{flex-wrap:wrap}}
 .welcome{padding:12px 18px 18px;background:var(--lavender);color:var(--ink);border-radius:var(--radius-card);margin-block:10px 20px}
@@ -297,7 +301,7 @@ button.oshi-settings,.memo-source summary,.memo-cover.soft{display:flex;align-it
 .recap-choice button.text{font-size:.8rem;white-space:normal;padding-inline:0;color:var(--purple)}
 .profile-name{display:flex;gap:.25rem;align-items:center}
 .profile-name h1{min-width:0;overflow-wrap:anywhere;margin:0}
-.profile-name button{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;color:var(--purple);background:var(--soft-surface)}
+.edit-icon{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;color:var(--purple);background:var(--soft-surface)}
 #merge-artist fieldset{min-width:0;border:1px solid var(--line);border-radius:var(--radius-card);margin-block:.75rem}
 #merge-artist label{overflow-wrap:anywhere;white-space:pre-wrap;min-height:44px}
 #merge-artist .oshi-avatar{width:4rem;height:4rem}

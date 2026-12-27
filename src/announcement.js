@@ -18,6 +18,7 @@ function prepare(text) {
   const result=[];
   for(let i=0;i<lines.length;i++){
     const line=lines[i];
+    if(/^[^\p{L}\p{N}『「【]*(?:TT|タイテ|タイムテーブル)\s*(?:公開|解禁|発表|更新)[^\p{L}\p{N}]*$/iu.test(normalize(line))) continue;
     if(result.length>=3 && /^(?:\d{4}[./年])?\d{1,2}[./月]\d/.test(normalize(line)) &&
        /^(?:@|＠|会場|場所|📍|VENUE)/i.test(lines[i+2]) &&
        result.slice(-3).every((s,k)=>s===lines[i+k])) result.splice(-3);
@@ -36,7 +37,7 @@ const salesLine = /^(?:販売期間|售票期间|SALE PERIOD)\s*:\s*(.*)$/i;
 const artistLine = /^(.{1,70}?)\s*(?:出演時間|出番)\s*[:：]?\s*$/;
 const perkLine = /^(?:お目当て|入場特典|入场特典|来場特典|指名特典|特典)\s*[:：]\s*/;
 const salesRoundLine = /^((?:一般販売|先着販売|販売期間|先行販売|抽選受付|チケット販売|[A-Za-z0-9 -]+先行)(?:\([^)]{1,80}\))?)\s*:\s*(.*)$/i;
-const appearanceLine = /^(LIVE|特典会)\s*[:：]\s*(.+)$/i;
+const appearanceLine = /^(LIVE|特典会)\s*[:：|｜]\s*(.+)$/i;
 const bareLink = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}\/\S+$/i;
 function parsePeriod(value, showDate) {
   const dates=[...value.matchAll(/(?:(?:(\d{4})[-/.])?(\d{1,2})[-/.](\d{1,2})|(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日)\s*(?:\([^)]{1,12}\)\s*)?(\d{1,2}):(\d{2})/g)];
@@ -114,21 +115,33 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
     item.saleRounds.push({name:[ticketClass,name].filter(Boolean).join(' · '),...fields});
     item.inferredYear ||= period.inferredYear;
   }
-  function suggestArtist(name) {
+  function suggestArtist(name,sharedTag=false) {
     if(!name) return;
     const candidates=item?item.artistCandidates:pendingArtists;
     if(!candidates.includes(name)) candidates.push(name);
+    if(sharedTag && daySections.size) {
+      const common=daySections.get(0).artistCandidates;
+      if(!common.includes(name)) common.push(name);
+    }
     if(item) item.suggestion=candidates[0];
   }
   const shows=[];
   let moreDays=[];
+  // Key zero keeps the shared header intact even when DAY2 is listed first.
+  const daySections=new Map();
+  const selectDay=number=>{
+    if(!daySections.size) daySections.set(0,item);
+    if(!daySections.has(number)) daySections.set(number,structuredClone(daySections.get(0)));
+    item=daySections.get(number);
+    artist=null;
+  };
   function infer(md) {
     const year=+today.slice(0,4)+Number(+today.slice(5,7)-Number(md.slice(0,2))>6);
     const day=year+'-'+md;
     return validDate(day)?day:'';
   }
   let date='', monthDay='', item=null, shared=null, split=false, prefixVenue='', artist=null, saleHeading=false;
-  const flush=()=>{
+  const finishShow=item=>{
     if(item?.name) {
       // Keep standalone application windows separate from first-come sales.
       if (item.lotteryStart && (item.sale || item.saleRounds.length)) {
@@ -142,7 +155,22 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
         for(const name of item.artistCandidates) item.appearances.push({artist:name,appearanceTime:'',meetTime:''});
       if(item.appearances.length===1 && item.slots) Object.assign(item.appearances[0],item.slots);
       shows.push(item);
-      for(const day of moreDays) if(day && day!==item.date) shows.push({...item,date:day});
+    }
+  };
+  const flush=()=>{
+    if(item?.name) {
+      const days=[item.date,...moreDays];
+      for(const [i,day] of days.entries()) {
+        if(i && (!day||days.indexOf(day)!==i)) continue;
+        const show=daySections.get(i+1)??(moreDays.length?structuredClone(daySections.get(0)??item):item);
+        show.date=day;
+        if(daySections.size) {
+          show.artistCandidates=[...new Set([...show.artistCandidates,...daySections.get(0).artistCandidates])];
+          show.suggestion=show.artistCandidates[0]||'';
+        }
+        finishShow(show);
+      }
+      daySections.clear();
     }
     item=null; artist=null; saleHeading=false;
     ticketClass=periodName='';priceBlock=false;
@@ -175,15 +203,32 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
         const next=normalize(prepared[index+1]||'').split('📍')[0].trim();
         if(name&&item&&/(?:live情報|ライブ情報|明日の|live予定)/i.test(clean)&&(dateLine.test(next)||shortDateLine.test(next))) {
           if(!pendingArtists.includes(name)) pendingArtists.push(name);
-        } else suggestArtist(name);
+        } else suggestArtist(name,true);
       }
       continue;
     }
-    const pair=n.match(/^(\d{1,2})\.(\d{1,2})\s*\/\s*(\d{1,2})\.(\d{1,2})(?:\s*\(.*\))?$/);
+    // A bare day after a slash inherits the previous month. A full date
+    // stays on the regular single-date path.
+    const pair=n.match(/^(?:(\d{4})[年./])?(\d{1,2})[月./](\d{1,2})日?\s*\/\s*(?:(\d{1,2})[月./])?(\d{1,2})日?(?:\s*\([^)]*\))?$/);
     if(pair) {
-      flush(); shared=null; split=false; prefixVenue=''; date='';
-      monthDay=pad(pair[1])+'-'+pad(pair[2]);
-      moreDays=[infer(pad(pair[3])+'-'+pad(pair[4]))];
+      flush(); shared=null; split=false; prefixVenue='';
+      const [,year,m,d,m2=m,d2]=pair;
+      monthDay=pad(m)+'-'+pad(d);
+      date=year?year+'-'+monthDay:'';
+      const first=date||infer(monthDay);
+      const second=(Number(first.slice(0,4))+Number(+m2<+m))+'-'+pad(m2)+'-'+pad(d2);
+      if(!validDate(first)) date=monthDay='';
+      moreDays=validDate(first)&&validDate(second)&&second!==first?[second]:[];
+      continue;
+    }
+    const section=normalize(original).match(/^[《【〈\[「<]?\s*DAY\s*([12])\s*[》】〉\]」>]?\s*:?$/i);
+    if(item && moreDays.length && section) {
+      selectDay(Number(section[1]));
+      continue;
+    }
+    const outfit=raw.match(/^衣装\s*[:：|｜]\s*(.+)$/);
+    if(item && outfit) {
+      item.notes=[item.notes,'衣装：'+outfit[1]].filter(Boolean).join('\n');
       continue;
     }
     if(item) {
@@ -195,7 +240,12 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
         continue;
       }
       const slot=raw.match(appearanceLine);
-      if(slot && artist) { artist[/^LIVE$/i.test(slot[1])?'appearanceTime':'meetTime']=slot[2].trim(); continue; }
+      if(slot) {
+        const key=/^LIVE$/i.test(slot[1])?'appearanceTime':'meetTime';
+        if(artist) artist[key]=slot[2].trim();
+        else item.slots={...item.slots,[key]:slot[2].trim()};
+        continue;
+      }
     }
     if(item && /^(?:🎤|📸|📷|物販|特典会)/u.test(original)) {
       const value=original.replace(/^(?:🎤|📸|📷|物販|特典会)\s*[:：]?\s*/u,'');
@@ -227,7 +277,7 @@ export function parseAnnouncements(text, today=jstDate(), userArtists=[]) {
     }
     if (item && priceBlock) {
       if (/^(?:[✖×]|[（(]|※(?!当落|抽選結果|当選発表|結果|入金|お?支払|決済))/.test(original) || /(?:円|[¥￥]\d)/.test(original) && !priceLine.test(n)) {
-        item.price=[item.price,original].filter(Boolean).join(' / ');
+        item.price=[item.price,original.replace(/^[／/]\s*/,'')].filter(Boolean).join(' / ');
         continue;
       }
       priceBlock=false;

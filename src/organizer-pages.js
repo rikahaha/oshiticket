@@ -1,4 +1,4 @@
-import { esc, meta } from "./ui.js?v=organizer1";
+import { esc, meta, editIcon } from "./ui.js?v=organizer1";
 import { button, heading, idAttr } from "./controls.js";
 import { imageSource } from "./image-view.js";
 import { lives, memories } from "./state.js";
@@ -135,7 +135,7 @@ export function organizerPages({
         lives.some((l) => l.id === a.liveId && scope.show(l)) ||
         photos.some((p) => p.id === a.photoId),
     );
-    return `<div class="profile-hero">${avatar ? `<img class="oshi-avatar" ${imageSource(avatar)} alt="">` : `<span class="oshi-avatar avatar-fallback">${esc([...oshiName][0] || "♡")}</span>`}<div><div class="profile-name">${heading(oshiName)}<button type="button" data-act="profile-edit" aria-label="${esc(t("editProfile"))}"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></button></div>${p?.group ? meta(p.group) : ""}${p?.since ? meta(t("fanDays").replace("{n}", Math.max(0, Math.round((Date.parse(jstDate()) - Date.parse(p.since)) / 86400000)))) : ""}</div></div>
+    return `<div class="profile-hero">${avatar ? `<img class="oshi-avatar" ${imageSource(avatar)} alt="">` : `<span class="oshi-avatar avatar-fallback">${esc([...oshiName][0] || "♡")}</span>`}<div><div class="profile-name">${heading(oshiName)}${editIcon("profile-edit", t("editProfile"))}</div>${p?.group ? meta(p.group) : ""}${p?.since ? meta(t("fanDays").replace("{n}", Math.max(0, Math.round((Date.parse(jstDate()) - Date.parse(p.since)) / 86400000)))) : ""}</div></div>
  <p class="notes">${esc(p?.bio || "")}</p><div class="profile-stats"><button type="button" data-act="oshi-history"><strong>${pastShows(now).length}</strong><small>${t("liveTab")} ›</small></button><button type="button" data-act="oshi-memory"><strong>${photos.length}</strong><small>${t("memoryPhotos")}</small></button><div><strong>${items.length}</strong><small>${t("memoTab")}</small></div></div>
  <div class="actions">${button(t("newMemo"), "memo-new", "primary")}</div>${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section>${memoBrowser(items, oshiName, lives, t, memories)}</section>`;
   }

@@ -227,6 +227,8 @@ const words = {
   admissionPerk:['入場特典','入場特典','Admission bonus'],
   stage:['艺人出演会场','出演会場','Artist stage'],
   inferredDate:['演出年份为推测，请核对。','公演年は推定です。ご確認ください。','Please verify the inferred show year.'],
+  timetableShort:['时间表','タイテ','Timetable'],
+  ticketShort:['票券','チケット','Ticket'],
   timetable:['タイテ 时间表','タイムテーブル','Timetable'],
   noTimetable:['还没有上传タイテ。','タイムテーブル画像はまだありません。','No timetable images yet.'],
   uploadTimetable:['上传タイテ图片','タイムテーブル画像を追加','Upload timetable images'],
