@@ -13,7 +13,7 @@
   --success-surface:#e1f4eb;--success-ink:#205d49;--calendar-show:#7942bb;--calendar-ticket:#b96700;
   --selected-ticket:#ffd288;--anniversary-marker:#8a327b;--selection-overlay:#b686cd22;
   --shadow:#3a28551c;--backdrop:#25134465;
-  --radius-card:19px;--radius-control:13px;--section-gap:26px;--navigation-height:60px;
+  --page-inset:clamp(16px,5vw,28px);--radius-card:19px;--radius-control:13px;--section-gap:26px;--navigation-height:60px;
 }
 :root[data-app-theme=dark]{
   color-scheme:dark;
@@ -31,7 +31,7 @@
 *{box-sizing:border-box}
 body{margin:0}
 .shell{min-height:100dvh;max-width:530px;margin:auto;background:var(--paper);display:flex;flex-direction:column;border-inline:1px solid var(--line)}
-header,main,footer{padding-inline:clamp(16px,5vw,28px)}
+header,main,footer{padding-inline:var(--page-inset)}
 header{display:flex;align-items:center;justify-content:space-between;min-height:68px;padding-top:env(safe-area-inset-top)}
 .shell>.navigation-header{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--line);min-height:calc(var(--navigation-height) + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);gap:8px}
 .navigation-leading{display:flex;align-items:center;min-width:0}
@@ -159,3 +159,9 @@ fieldset legend{padding:0 6px;color:var(--purple);font-weight:650;overflow-wrap:
   accent-color:var(--theme-primary);
 }
 :root[data-accent] a:not(.button){color:var(--theme-primary)}
+form,form label,form fieldset{min-inline-size:0}
+input:is([type=date],[type=datetime-local],[type=time]){
+  box-sizing:border-box;min-inline-size:0;max-inline-size:100%;margin-inline:0;
+  -webkit-appearance:none;appearance:none
+}
+input::-webkit-date-and-time-value{min-width:0;white-space:normal;text-align:start}

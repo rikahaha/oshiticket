@@ -80,7 +80,7 @@ const card = (l, where, marker='') => recordCard(l, {marker,
 });
 const listCards = (items,where) => items.length ? items.map(l=>card(l,where)).join('') : empty('none');
 const memory = memoryUI({
-  root,t,esc,dateLabel,language:()=>lang,get:()=>memories,getLives:()=>lives,drawScreen:render,run,onExit:()=>navigate(page==='oshi'?'oshi-detail':'detail',true),
+  root,t,esc,dateLabel,language:()=>lang,get:()=>memories,getLives:()=>lives,drawScreen:render,run,onExit:fromHome=>navigate(fromHome?'':page==='oshi'?'oshi-detail':'detail',true),
   save:saveMemories,visibleArtists
 });
 const liveSwitch=()=>`<div class="seg live-switch">${['calendar','list'].map(k=>button(t(k),'live-switch',page===k?'chosen':'',`data-key="${k}" aria-pressed="${page===k}"`)).join('')}</div>`;
@@ -612,13 +612,13 @@ root.addEventListener('click',event=>{
   const b=event.target.closest('[data-act]');
   if (!b||busy) return;
   const {act,id,key,index,date,status,round,value}=b.dataset;
-  if(['detail','ticket','timetable','access-edit','oshi-open','memo-open','edit','edit-round','settings','add'].includes(act)) origin.remember(renderedRoute,b);
+  if(['anniversary-today','detail','ticket','timetable','access-edit','oshi-open','memo-open','edit','edit-round','settings','add'].includes(act)) origin.remember(renderedRoute,b);
   if(['copy-live','artist-add','artist-remove','parse-announcement','add-appearance','platform-tag'].includes(act)) markDirty();
   switch(act) {
     case 'nav': page=key; if(['calendar','list'].includes(key))liveTab=key; current=''; if(key==='memories') memory.start(); navigate(''); break;
     case 'live-anniversary': memory.startAnniversary(activeLive()); navigate('memory-live'); break;
     case 'record-day': memory.start(activeLive()); navigate('memory-live'); break;
-    case 'anniversary-today': page='memories'; memory.start(); memory.openAnniversary(id); navigate(''); break;
+    case 'anniversary-today': memory.startAnniversaryList(); navigate('memory-live'); break;
     case 'live-switch': page=key;liveTab=key;navigate('');break;
     case 'wallet-filter': walletMode=key;render();break;
     case 'wallet-new': case 'wallet-paste': {
@@ -923,8 +923,8 @@ root.addEventListener('submit',e=>{
     const images=async k=>Promise.all([...form.elements[k].files].map(async file=>{const src=await dataURL(file);if(!imageData.test(src))throw Error('image');return {name:file.name,src};}));
     const checkLink=keys=>{const invalid=keys.find(k=>get(k)&&!webUrl(get(k)));if(invalid){form.elements[invalid].setCustomValidity(t('appLinkHelp'));form.elements[invalid].reportValidity();return false;}return true;};
     if(form.id==='access-form') {
-      if(!checkLink(['ticketLink','appLink']))return;
-      run(async()=>{const a={platforms:parseTags(get('platformTags')),url:get('ticketLink'),app:get('appName'),appUrl:get('appLink'),instructions:get('entryNotes'),number:get('entryNumber')};validateTicketAccess(a);
+      if(!checkLink(['ticketLink']))return;
+      run(async()=>{const a={...ticketAccess(activeLive()),platforms:parseTags(get('platformTags')),url:get('ticketLink'),number:get('entryNumber')};validateTicketAccess(a);
         const l=activeLive(),add=(await images('ticketImages')).map(i=>({...i,kind:'ticket'}));await update(l.id,{ticketAccess:a,images:[...l.images,...add]});navigate(accessReturn==='wallet-add'?'':accessReturn,true);});
     } else if(form.id==='profile-form') {
       const name=get('profileName'),old=oshiName;

@@ -1,3 +1,4 @@
+import {countLabel,orderedDates,anniversaryActions} from './anniversary.js';
 import {imageSource} from './image-view.js';
 import {isReference, resolveImage} from './database.js?v=storage4';
 import {exportPng} from './png-export.js?v=png1';
@@ -16,7 +17,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   let excluded=new Set(), overrides=new Map(), showNotes=false, showCredit=false;
   let activePhoto='',coverPicking=false,recapDate='',recapTitle='',recapTheme='lilac',recapRatio='portrait';
   let selectedAnniversary='', shareStyle=null, cardReturn='anniversaries';
-  let previewRequest=0, embedded=false, embeddedRoot='', photoReturn='', anniversaryReturn='anniversaries';
+  let homeList=false, previewRequest=0, embedded=false, embeddedRoot='', photoReturn='', anniversaryReturn='anniversaries';
   let groupCache=null, dayReturn='';
   const btn=(key,action,value='',cls='soft',attrs='')=>button(t(key),cls,`data-memory="${esc(action)}" data-value="${esc(value)}" ${attrs}`);
   const accents=photo=>colorsFor(get().oshiColors,photo.artists,artist);
@@ -40,12 +41,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     screen.startsWith('anniversary-')?selectedAnniversary:'']);
   const canOpenSettings=()=>!['form','anniversary'].includes(screen);
   const translate=(key,values)=>Object.entries(values).reduce((text,[k,value])=>text.replace('{'+k+'}',()=>value),t(key));
-  const deltaText=days=>{
-    if(days===0) return t('countToday');
-    const n=new Intl.NumberFormat(language()).format(Math.abs(days));
-    const key=days>0?'countSince':'countUntil';
-    return translate(key+(Math.abs(days)===1?'One':''),{n});
-  };
+  const deltaText=days=>countLabel(days,t,language());
   const anniversaryBy=id=>get().anniversaries.find(a=>a.id===id);
   const anniversariesOn=date=>get().anniversaries.filter(a=>date===a.date||anniversaryOccurs(a,date));
   const liveBy=id=>getLives().find(l=>l.id===id);
@@ -57,7 +53,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     artist='';
     screen=live?'form':'';
     seed=live||null;
-    embedded=!!live; embeddedRoot=live?'form':''; photoReturn=''; anniversaryReturn='anniversaries';
+    homeList=false; embedded=!!live; embeddedRoot=live?'form':''; photoReturn=''; anniversaryReturn='anniversaries';
     editing=null;
     coverPicking=false;dayReturn='';
     decodedRecapImages.clear();
@@ -67,6 +63,9 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     day=date;
     screen='day';
     coverPicking=false;dayReturn=returnTo;
+  }
+  function startAnniversaryList(){
+    start();homeList=true;screen='anniversaries';embedded=true;embeddedRoot=screen;
   }
   function openAnniversary(id) {
     if(anniversaryBy(id)) {screen='anniversaries';openDetails(id);}
@@ -161,13 +160,14 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       <button type="submit" class="primary wide" ${editing?'':'disabled'}>${t('memorySave')}</button></form>`;
   }
   function anniversaryList() {
-    return `<div class="actions">${btn('addAnniversary','new-anniversary')}</div><h1>${t('anniversaries')}</h1>
-      ${get().anniversaries.length?'':emptyState(t('noAnniversaries'))}
-      ${[...get().anniversaries].sort((a,b)=>a.date.localeCompare(b.date)).map(a=>`<article class="round-card">
-        <strong>${esc(a.name)}</strong><small>${dateText(a.date)} · ${deltaText(calendarDayDifference(a.date,jstDate()))}</small>
-        ${btn('anniversaryCard','anniversary-details',a.id)}
-        <div class="actions">${a.photoId?btn('originalPhoto','linked',a.photoId):''}${btn('editAnniversary','edit-anniversary',a.id)}
-        ${btn('remove','remove-anniversary',a.id,'danger')}</div></article>`).join('')}`;
+    const today=jstDate(),items=orderedDates(get().anniversaries,today);
+    return `<div class="mem-day-head anniversary-head"><h1>${t('anniversaries')}</h1>${btn('addAnniversary','new-anniversary','','primary')}</div>
+      ${items.length?'':emptyState(t('noAnniversaries'))}
+      ${items.map(a=>`<article class="card anniversary-row">
+        <button type="button" class="record" data-memory="anniversary-details" data-value="${esc(a.id)}">
+          <strong>${esc(a.name)}</strong><small>${dateText(a.date)}</small>
+          <b class="anniversary-count">${deltaText(calendarDayDifference(a.date,today))}</b>
+        </button>${anniversaryActions(a,t)}</article>`).join('')}`;
   }
   function anniversaryForm() {
     const a=editing;
@@ -182,6 +182,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       ${field('date','memoryDate',a.date,'date','required')}
       <output id="anniversary-count" role="status">${deltaText(calendarDayDifference(a.date,jstDate()))}</output>
       <label class="memory-check"><input type="checkbox" name="yearly" ${a.yearly?'checked':''}> ${t('yearly')}</label>
+      <label class="memory-check"><input type="checkbox" name="homePinned" ${a.homePinned?'checked':''}> ${t('pinAnniversary')}</label>
       ${select('reminder',reminderOptions,a.reminder,'reminder',x=>t(x==='none'?'noneReminder':x))}
       ${a.photoId?`<small>${t('originalPhoto')}</small>`:''}
       <button type="submit" class="primary wide">${t('memorySaveAnniversary')}</button></form>`;
@@ -192,19 +193,11 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   }
   function openDetails(id) {
     selectedAnniversary=id;
+    const a=anniversaryBy(id);
+    shareStyle={theme:'lilac',background:'',showDate:true,mode:'elapsed',...a.share};
+    if(!nextAnniversary(a,jstDate()))shareStyle.mode='elapsed';
     cardReturn=screen==='day'?'day':'anniversaries';
     screen='anniversary-details';
-  }
-  function anniversaryDetails() {
-    const a=anniversaryBy(selectedAnniversary), today=jstDate(), next=nextAnniversary(a,today);
-    const live=liveBy(a.liveId);
-    return `<h1>${esc(a.name)}</h1>
-      <p class="anniversary-count">${deltaText(calendarDayDifference(a.date,today))}</p>
-      <small>${dateText(a.date)}</small>
-      ${next?`<p>${t('nextAnniversary')} · ${dateText(next)} · ${deltaText(calendarDayDifference(next,today))}</p>`:''}
-      ${live?`<small>${t('sourceLive')} · ${esc(liveText(live))}</small>`:''}
-      <div class="actions">${btn('shareAnniversary','share-anniversary')}${btn('editAnniversary','edit-anniversary',a.id)}
-      ${a.photoId?btn('originalPhoto','linked',a.photoId):''}</div>`;
   }
   function colorPanel(key,label,ink=false) {
     const attr=ink?'data-ink':'data-theme';
@@ -244,23 +237,29 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   function shareCard() {
     const photos=get().photos;
     const screenshot=screen==='anniversary-screenshot';
+    const a=anniversaryBy(selectedAnniversary),live=liveBy(a.liveId);
+    const canToggle=!!nextAnniversary(a,jstDate())&&a.date<jstDate();
+    const preview='<img id="anniversary-card-image" hidden alt="" width="800" height="1000">';
     return `<output id="memory-error" role="status"></output>
-      ${screenshot?'':`<h1>${t('shareAnniversary')}</h1>`}
-      <img id="anniversary-card-image" hidden alt="" width="800" height="1000">
+      ${screenshot?'':`<div class="mem-day-head anniversary-head"><h1>${t('anniversaries')}</h1>${anniversaryActions(a,t,true)}</div>`}
+      ${!screenshot&&canToggle?`<button type="button" class="anniversary-toggle" data-memory="toggle-count">${preview}<small>${t('switchAnniversary')}</small></button>`:preview}
       <canvas id="anniversary-canvas" hidden width="800" height="1000"></canvas>
       ${screenshot?'':`
+      <div class="actions anniversary-export"><button type="button" class="primary" data-memory="share-png" disabled>${t('savePng')}</button>${btn('screenshotCard','screenshot')}</div>
+      <details class="anniversary-design"><summary>${t('designAnniversary')}</summary>
       ${colorPanel(shareStyle.theme,'cardColor')}
       <small id="tint-hint" ${shareStyle.background?'':'hidden'}>${t('photoTint')}</small>
       ${colorPanel(shareStyle.textColor,'cardInk',true)}
-      ${select('card-mode',['elapsed','countdown'],shareStyle.mode,'cardMode',t)}
+      ${canToggle?select('card-mode',['elapsed','countdown'],shareStyle.mode,'cardMode',t):''}
       ${select('card-background',['',...photos.map(p=>p.id)],shareStyle.background,'cardBackground',id=>{
         if(!id) return t('plainCard');
         const p=photoBy(id);
         return [dateText(p.date),t(p.category),...p.artists,'#'+(photos.indexOf(p)+1)].join(' · ');
       })}
       <label class="memory-check"><input type="checkbox" name="card-date" ${shareStyle.showDate?'checked':''}> ${t('cardShowDate')}</label>
-      <small>${t('pngHold')}</small><div class="actions"><button type="button" class="primary" data-memory="share-png" disabled>${t('savePng')}</button>
-      ${btn('saveCardStyle','save-card-style')}${btn('screenshotCard','screenshot')}</div>`}`;
+      ${btn('saveCardStyle','save-card-style','','primary wide')}</details>
+      ${live?`<small>${t('sourceLive')} · ${esc(liveText(live))}</small>`:''}
+      ${a.photoId?btn('originalPhoto','linked',a.photoId):''}`}`;
   }
   function recap() {
     const g=groups().find(g=>g.date===recapDate);
@@ -294,7 +293,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
        <div id="recap-save-preview" hidden><small>${t('pngHold')}</small><img alt="${esc(t('summary'))}" class="png-save-preview"></div></section>`;
   }
   function render() {
-    return `<div class="memory-panel ${screen==='anniversary-screenshot'?'memory-screenshot':''}">${({day:photoDay,photo:photoDetail,form:photoForm,anniversaries:anniversaryList,anniversary:anniversaryForm,'anniversary-details':anniversaryDetails,'anniversary-share':shareCard,'anniversary-screenshot':shareCard,recap}[screen]||calendar)()}</div>`;
+    return `<div class="memory-panel ${screen==='anniversary-screenshot'?'memory-screenshot':''}">${({day:photoDay,photo:photoDetail,form:photoForm,anniversaries:anniversaryList,anniversary:anniversaryForm,'anniversary-details':shareCard,'anniversary-screenshot':shareCard,recap}[screen]||calendar)()}</div>`;
   }
   async function imageFrom(src) {
     src=await resolveImage(src);
@@ -371,11 +370,11 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     const saveButton=root.querySelector('[data-memory=share-png]');
     const request=++cardRequest;
     const today=jstDate(), next=nextAnniversary(a,today);
-    const countdown=shareStyle.mode==='countdown';
+    const countdown=shareStyle.mode==='countdown'&&next&&a.date<today;
     const target=countdown?next:a.date;
     const date=shareStyle.showDate&&target?dateText(target):'';
     const days=target?(countdown?calendarDayDifference(target,today):calendarDayDifference(a.date,today)):null;
-    const number=days===null?t('countdownEnded'):deltaText(days);
+    const number=countdown&&days<0?translate(days===-1?'nextDaysOne':'nextDays',{n:new Intl.NumberFormat(language()).format(-days)}):deltaText(days);
     const background=photoBy(shareStyle.background);
     if(saveButton) saveButton.disabled=true;
     const c=canvas.getContext('2d');
@@ -411,9 +410,14 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       if(c.measureText(lines[i]+char).width>680) lines.push(char);
       else lines[i]+=char;
     }
-    lines.forEach((line,i)=>c.fillText(line,width/2,320+(i-(lines.length-1)/2)*55));
+    lines.forEach((line,i)=>c.fillText(line,width/2,(countdown?260:320)+(i-(lines.length-1)/2)*Math.min(55,300/lines.length)));
     c.font='700 88px system-ui';
-    c.fillText(number,width/2,535,680);
+    if(countdown&&days<0){
+      c.font='600 34px system-ui';
+      c.fillText(t('nextAnniversary'),width/2,436,680);
+      c.font='700 88px system-ui';
+    }
+    c.fillText(deltaText(days),width/2,535,680);
     c.font='34px system-ui';
     if(date) c.fillText(date,width/2,665,680);
     preview.src=canvas.toDataURL('image/png');
@@ -526,8 +530,8 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       if(kind==='anniversary') {
         const fields=new FormData(form), name=String(fields.get('name')).trim();
         if(!name) {form.elements.name.value='';form.elements.name.reportValidity();return;}
-        const a={...editing,id:editing.id||crypto.randomUUID(),name,date:String(fields.get('date')),liveId:String(fields.get('liveId')||''),yearly:fields.has('yearly'),reminder:String(fields.get('reminder'))};
-        const next={...data,anniversaries:[...data.anniversaries.filter(x=>x.id!==a.id),a]};
+        const a={...editing,id:editing.id||crypto.randomUUID(),name,date:String(fields.get('date')),liveId:String(fields.get('liveId')||''),yearly:fields.has('yearly'),homePinned:fields.has('homePinned'),reminder:String(fields.get('reminder'))};
+        const next={...data,anniversaries:[...data.anniversaries.filter(x=>x.id!==a.id).map(x=>a.homePinned&&x.homePinned?{...x,homePinned:false}:x),a]};
         await save(validateMemories(next,isReference));
         screen=anniversaryReturn==='anniversary-details'?'anniversary-details':'anniversaries';
         if(embedded&&embeddedRoot==='anniversary') embeddedRoot=screen;
@@ -569,8 +573,8 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
     switch(memory) {
       case 'back':
         if(screen==='recap') decodedRecapImages.clear();
-        if(embedded&&screen===embeddedRoot) {embedded=false;embeddedRoot='';seed=null;onExit();return;}
-        screen=({form:photoReturn,anniversary:anniversaryReturn,'anniversary-details':cardReturn,'anniversary-share':'anniversary-details','anniversary-screenshot':'anniversary-share',day:dayReturn,photo:'day',recap:'',anniversaries:''})[screen]||'';
+        if(embedded&&screen===embeddedRoot) {embedded=false;embeddedRoot='';seed=null;onExit(screen==='anniversaries'&&homeList);return;}
+        screen=({form:photoReturn,anniversary:anniversaryReturn,'anniversary-details':cardReturn,'anniversary-screenshot':'anniversary-details',day:dayReturn,photo:'day',recap:'',anniversaries:''})[screen]||'';
         seed=null;
         if(embedded&&!screen) {embedded=false;embeddedRoot='';onExit();return;}
         repaint('back');return;
@@ -583,7 +587,7 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
       case 'edit': photoReturn=screen;editing=photoBy(value);seed=null;screen='form';break;
       case 'remove': if(confirm(t('confirmImage')+warning(affected(get(),[value]),t))) run(async()=>{await save(removeMemory(get(),value));screen='day';repaint();});return;
       case 'anniversaries': screen='anniversaries';break;
-      case 'linked': { const p=photoBy(value); if(p){artist='';openDay(p.date,screen);} break; }
+      case 'linked': { const p=photoBy(value); if(p){artist='';openDay(p.date,cardReturn==='day'?'':'anniversaries');} break; }
       case 'anniversary-details': openDetails(value);break;
       case 'anniversary-preset': {
         const form=b.form || root.querySelector('[data-memory-form=anniversary]');
@@ -592,17 +596,16 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
         form.elements.name.focus();
         return;
       }
-      case 'share-anniversary': {
-        const a=anniversaryBy(selectedAnniversary);
-        shareStyle={theme:'lilac',background:'',showDate:true,mode:'elapsed',...a.share};
-        screen='anniversary-share';
-        break;
+      case 'toggle-count': {
+        shareStyle.mode=shareStyle.mode==='elapsed'?'countdown':'elapsed';
+        const mode=root.querySelector('[name=card-mode]');
+        if(mode)mode.value=shareStyle.mode;
+        drawAnniversary();return;
       }
       case 'screenshot': screen='anniversary-screenshot';break;
       case 'save-card-style': run(async()=>{
         await save({...get(),anniversaries:get().anniversaries.map(a=>a.id===selectedAnniversary?{...a,share:{...shareStyle}}:a)});
-        screen='anniversary-details';
-        repaint();
+        root.querySelector('.anniversary-design').open=false;
       });return;
       case 'share-png': downloadCanvas(root.querySelector('#anniversary-canvas'),'oshi-ticket-anniversary.png');return;
       case 'new-anniversary': anniversaryReturn=screen||'anniversaries';editing={photoId:value,name:'',date:photoBy(value)?.date||jstDate(),yearly:true,reminder:'none'};screen='anniversary';break;
@@ -660,8 +663,8 @@ export function memoryUI({root,t,esc,dateLabel,language,get,getLives,save,drawSc
   function refreshDate() {
     const form=root.querySelector('[data-memory-form=anniversary]');
     if(form) updateCount(form);
-    else if(['anniversary-details','anniversaries'].includes(screen)) repaint();
+    else if(screen==='anniversaries') repaint();
     else if(screen.startsWith('anniversary-')) drawAnniversary();
   }
-  return {useCover,matchesArtist,selectedArtist:()=>artist,render,start,startForArtist,startAnniversary,drawAnniversary,drawRecap,openAnniversary,refreshDate,hasBack,isFocusedPreview,navigationKey,canOpenSettings};
+  return {useCover,matchesArtist,selectedArtist:()=>artist,render,start,startAnniversaryList,startForArtist,startAnniversary,drawAnniversary,drawRecap,openAnniversary,refreshDate,hasBack,isFocusedPreview,navigationKey,canOpenSettings};
 }

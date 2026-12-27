@@ -10,7 +10,7 @@ import {
   byShow,
 } from "./domain.js?v=ink1";
 import { dashboardReminders } from "./dashboard.js?v=ui2";
-import { dueAnniversaries } from "./memories.js?v=organizer1";
+import { homeAnniversary } from "./anniversary.js";
 export function home(
   {
     t,
@@ -83,11 +83,6 @@ export function home(
     ${round ? meta(roundName(round), round.platform) : ""}
     <div class="actions">${link(url, t(linkLabel), "primary")}${actions}</div></article>`;
   }
-  function anniversaryReminders(date) {
-    const due = dueAnniversaries(memories.anniversaries, date);
-    if (!due.length) return "";
-    return `<section><h2>${t("anniversaries")}</h2><div class="actions">${due.map((a) => button(a.name, "anniversary-today", "soft", `data-id="${esc(a.id)}"`)).join("")}</div></section>`;
-  }
   function today(now) {
     const date = jstDate(now),
       tasks = dashboardReminders(reminders(lives, now), expanded);
@@ -104,6 +99,7 @@ export function home(
         dateLabel(date, { month: "long", day: "numeric", weekday: "long" }) +
           " · JST",
       ) +
+      homeAnniversary(memories.anniversaries, date, t) +
       `<section aria-labelledby="due-heading"><h2 id="due-heading">${t("dueToday")}</h2>
     ${tasks.priority ? task(tasks.priority, true) : empty("noTask")}</section>
     <section><h2>${t("todayShows")}</h2>${listCards(shows, "today")}</section>
@@ -113,7 +109,6 @@ export function home(
     <section aria-labelledby="upcoming-heading"><h2 id="upcoming-heading">${t("next")}</h2>
     <div id="upcoming-reminders">${tasks.upcoming.map((r) => task(r)).join("") || empty("noUpcoming")}</div>
     ${tasks.hiddenUpcoming ? button((expanded ? t("fewer") : t("more")) + " · " + tasks.hiddenUpcoming, "expand", "text", `aria-expanded="${expanded}" aria-controls="upcoming-reminders"`) : ""}</section>` +
-      anniversaryReminders(date) +
       fold("ended", tasks.expired)
     );
   }
