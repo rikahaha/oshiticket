@@ -46,6 +46,7 @@ export function profileEditor(name,data,t) {
  const p=profiles(data).find(p=>p.name===name);
  return title(t(name?'editProfile':'newProfile'))+`<form id="profile-form">
  ${field(t,'profileName',name,{required:true,attrs:name?'readonly':''})}
+ <div><input type="hidden" name="profileColor"></div>
  ${field(t,'oshiSince',p?.since||'',{type:'date'})}${field(t,'profileBio',p?.bio||'',{multiline:true,attrs:'rows="3"'})}
  ${p?.avatar?photo(p.avatar,'oshi-avatar'):''}${upload(t,'profilePhoto')}
  ${p?.avatar?`<label class="memory-check"><input type="checkbox" name="removeAvatar"> ${esc(t('remove'))}</label>`:''}

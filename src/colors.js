@@ -33,37 +33,7 @@ export function editColors({names,colors,t,esc,save,preview=()=>{}}) {
     <button class="soft">${t('addGroup')}</button></form><div class="oshi-rows"></div>
     <output role="status"></output><div class="oshi-save"><button class="primary wide" data-save>${t('saveColors')}</button></div>`;
   const rows = dialog.querySelector('.oshi-rows');
-  function addRow(name) {
-    const row = document.createElement('section');
-    row.className = 'oshi-row';
-    const label = esc(name || t('defaultColor'));
-    row.innerHTML = `<div class="oshi-name"><strong>${label}</strong>
-      <button class="text" data-reset>${t('resetColor')}</button>
-      <input type="color" aria-label="${label} · ${t('customColor')}"></div>
-      <div class="oshi-swatches">${palette.map(c=>`<button aria-label="${c}" data-color="${c}" style="--oshi:${c}"></button>`).join('')}</div>`;
-    const picker = row.querySelector('input');
-    function refresh() {
-      picker.classList.toggle('assigned',draft.has(name));
-      picker.value = draft.get(name) || draft.get('') || '#6558E8';
-      row.querySelector('[data-reset]').disabled = !draft.has(name);
-      for (const b of row.querySelectorAll('[data-color]')) b.setAttribute('aria-pressed',String(b.dataset.color === draft.get(name)));
-    }
-    function change(color) {
-      if (color) draft.set(name,color.toUpperCase()); else draft.delete(name);
-      if (name === '') preview(draft.get(''));
-      if (name === '') rows.querySelectorAll('section').forEach(r=>r.dispatchEvent(new Event('palette')));
-      else refresh();
-    }
-    picker.oninput = ()=>change(picker.value);
-    row.addEventListener('palette',refresh);
-    row.onclick = e=>{
-      if (e.target.hasAttribute('data-reset')) change(null);
-      if (e.target.dataset.color) change(e.target.dataset.color);
-    };
-    rows.append(row);
-    refresh();
-    return row;
-  }
+  const addRow=name=>colorRow(rows,name,draft,t,esc,preview);
   addRow('');
   for (const name of groups) addRow(name);
   dialog.querySelector('form').onsubmit = e=>{
@@ -89,4 +59,47 @@ export function editColors({names,colors,t,esc,save,preview=()=>{}}) {
   document.body.append(dialog);
   dialog.showModal();
   dialog.querySelector('[data-cancel]').focus();
+}
+
+function colorRow(rows,name,draft,t,esc,preview,onChange=()=>{},caption='') {
+    const row = document.createElement('section');
+    row.className = 'oshi-row';
+    const label = esc(caption || name || t('defaultColor'));
+    row.innerHTML = `<div class="oshi-name"><strong>${label}</strong>
+      <button type="button" class="text" data-reset>${t('resetColor')}</button>
+      <input type="color" aria-label="${label} · ${t('customColor')}"></div>
+      <div class="oshi-swatches">${palette.map(c=>`<button type="button" aria-label="${c}" data-color="${c}" style="--oshi:${c}"></button>`).join('')}</div>`;
+    const picker = row.querySelector('input');
+    function refresh() {
+      picker.classList.toggle('assigned',draft.has(name));
+      picker.value = draft.get(name) || draft.get('') || '#6558E8';
+      row.querySelector('[data-reset]').disabled = !draft.has(name);
+      for (const b of row.querySelectorAll('[data-color]')) b.setAttribute('aria-pressed',String(b.dataset.color === draft.get(name)));
+    }
+    function change(color) {
+      if (color) draft.set(name,color.toUpperCase()); else draft.delete(name);
+      if (name === '') preview(draft.get(''));
+      if (name === '') rows.querySelectorAll('section').forEach(r=>r.dispatchEvent(new Event('palette')));
+      else refresh();
+      onChange(draft.get(name));
+    }
+    picker.oninput = ()=>change(picker.value);
+    row.addEventListener('palette',refresh);
+    row.onclick = e=>{
+      if (e.target.hasAttribute('data-reset')) change(null);
+      if (e.target.dataset.color) change(e.target.dataset.color);
+    };
+    rows.append(row);
+    refresh();
+    return row;
+  }
+
+export function profileColor(field,colors,name,t,esc){
+  const draft=new Map(Object.entries(colors||{}));
+  const key=name||Symbol();
+  field.value=draft.get(key)||'';
+  colorRow(field.parentElement,key,draft,t,esc,null,color=>{
+    field.value=color||'';
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  },t('oshi'));
 }
