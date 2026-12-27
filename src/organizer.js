@@ -16,7 +16,7 @@ export const walletEligible=l=>hasTicketAccess(l)||!!(ticketAccess(l).number||ti
 export const memoItems=data=>data.memos||[];
 export const profiles=data=>data.profiles||[];
 export function organizerArtists(lives,data) {
-  return [...new Set([...lives.flatMap(l=>l.artists),...data.photos.flatMap(p=>p.artists),...Object.keys(data.oshiColors||{}),...profiles(data).map(p=>p.name),...memoItems(data).map(m=>m.artist)].filter(Boolean))];
+  return [...new Set([...lives.flatMap(l=>l.artists),...data.photos.flatMap(p=>p.artists),...Object.keys(data.oshiColors||{}),...profiles(data).flatMap(p=>[p.name,p.group]),...memoItems(data).map(m=>m.artist)].filter(Boolean))];
 }
 export const sortMemos=items=>[...items].sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
 const stringFields=(value,keys)=>keys.every(k=>typeof value[k]==='string');
@@ -33,6 +33,7 @@ export function validateOrganizer(data, stored = () => false) {
     const names=new Set();
     for(const p of data.profiles) {
       if(!p||!stringFields(p,['name','since','bio','avatar'])||!p.name.trim()||names.has(p.name)||(p.since&&!date(p.since))||(p.avatar&&!stored(p.avatar)&&!image(p.avatar))) throw Error('profile');
+      if(p.group!==undefined&&!validGroup(data,p.name,p.group))throw Error('group');
       names.add(p.name);
     }
   }
@@ -57,8 +58,20 @@ export function deleteArtists(lives,data,names){
  const untag=item=>({...item,artists:item.artists.filter(keep)});
  return {
   lives:lives.map(l=>({...untag(l),...(l.appearances?{appearances:l.appearances.filter(a=>keep(a.artist))}:{})})),
-  memories:{...data,photos:data.photos.map(untag),profiles:profiles(data).filter(p=>keep(p.name)),
+  memories:{...data,photos:data.photos.map(untag),profiles:profiles(data).filter(p=>keep(p.name)).map(p=>keep(p.group)?p:{...p,group:''}),
    memos:memoItems(data).filter(m=>keep(m.artist)),
    oshiColors:Object.fromEntries(Object.entries(data.oshiColors||{}).filter(([name])=>keep(name)))}
  };
+}
+
+export function validGroup(data,name,group){
+  return typeof group==='string'&&group.trim()===group&&(!group||
+    (group!==name&&!profiles(data).some(p=>p.group===name||(p.name===group&&p.group))));
+}
+export function artistScope(data,name){
+  const group=profiles(data).find(p=>p.name===name)?.group;
+  const members=new Set([name,...profiles(data).filter(p=>name&&p.group===name).map(p=>p.name)]);
+  const owns=artist=>!name||members.has(artist);
+  const photo=p=>!name||p.artists.some(owns);
+  return {owns,photo,show:l=>photo(l)||!!group&&l.artists.includes(group)};
 }
