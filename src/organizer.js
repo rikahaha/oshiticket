@@ -33,6 +33,7 @@ export function validateOrganizer(data, stored = () => false) {
     const names=new Set();
     for(const p of data.profiles) {
       if(!p||!stringFields(p,['name','since','bio','avatar'])||!p.name.trim()||names.has(p.name)||(p.since&&!date(p.since))||(p.avatar&&!stored(p.avatar)&&!image(p.avatar))) throw Error('profile');
+      if(p.type&&(!['group','member'].includes(p.type)||p.type==='group'&&p.group||p.type==='member'&&profiles(data).some(m=>m.group===p.name)))throw Error('profile type');
       if(p.group!==undefined&&!validGroup(data,p.name,p.group))throw Error('group');
       names.add(p.name);
     }
@@ -64,9 +65,16 @@ export function deleteArtists(lives,data,names){
  };
 }
 
+export function artistType(data,name){
+  if(!name)return '';
+  const p=profiles(data).find(p=>p.name===name);
+  if(p?.group)return 'member';
+  if(profiles(data).some(m=>m.group===name))return 'group';
+  return p?.type||'';
+}
 export function validGroup(data,name,group){
   return typeof group==='string'&&group.trim()===group&&(!group||
-    (group!==name&&!profiles(data).some(p=>p.group===name||(p.name===group&&p.group))));
+    (group!==name&&!profiles(data).some(p=>p.group===name||(p.name===group&&(p.group||p.type==='member')))));
 }
 export function artistScope(data,name){
   const group=profiles(data).find(p=>p.name===name)?.group;

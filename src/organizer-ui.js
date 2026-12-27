@@ -2,7 +2,7 @@ import {gallery} from './gallery.js';
 import {photoPicker,galleryEntries} from './memo-photos.js';
 import {imageSource} from './image-view.js';
 import {esc,button,inputField,selectField,emptyState,meta} from './ui.js?v=organizer1';
-import {platformSuggestions,ticketAccess,webUrl,profiles,artistScope,validGroup,memoItems,memoCategories,sortMemos} from './organizer.js?v=organizer1';
+import {platformSuggestions,ticketAccess,webUrl,profiles,artistScope,artistType,validGroup,memoItems,memoCategories,sortMemos} from './organizer.js?v=organizer1';
 
 const act=(label,action,value='',cls='soft',attrs='')=>button(label,cls,`data-act="${esc(action)}" data-value="${esc(value)}" ${attrs}`);
 const submit=t=>`<button type="submit" class="primary wide">${esc(t('saveChanges'))}</button>`;
@@ -38,17 +38,19 @@ export function walletCard(l,t,{dateLabel,status,showButton,editButton,detailBut
 }
 export function profileCard(name,data,lives,t,open) {
  const p=profiles(data).find(p=>p.name===name);
- const scope=artistScope(data,name);
+ const scope=artistScope(data,name),type=artistType(data,name);
  const avatar=p?.avatar||data.photos.find(p=>p.artists.includes(name))?.src;
  return `<article class="oshi-card"><button type="button" class="oshi-profile-link" data-act="oshi-open" data-value="${esc(name)}">${avatar?photo(avatar,'oshi-avatar'):`<span class="oshi-avatar avatar-fallback">${esc([...name][0]||'♡')}</span>`}
- <span><strong>${esc(name)}</strong>${meta(p?.group,lives.filter(scope.show).length+' '+t('liveTab'),memoItems(data).filter(m=>m.artist===name).length+' '+t('memoTab'))}</span><span aria-hidden="true">›</span></button></article>`;
+ <span><strong>${esc(name)}</strong>${meta(type?t(type==='member'?'typeMember':'typeGroup'):'',p?.group,lives.filter(scope.show).length+' '+t('liveTab'),memoItems(data).filter(m=>m.artist===name).length+' '+t('memoTab'))}</span><span aria-hidden="true">›</span></button></article>`;
 }
 export function profileEditor(name,data,t,names=[]) {
  const p=profiles(data).find(p=>p.name===name);
+ const type=artistType(data,name);
  return title(t(name?'editProfile':'newProfile'))+`<form id="profile-form">
- ${field(t,'profileName',name,{required:true,attrs:name?'readonly':''})}
- ${field(t,'profileGroup',p?.group||'',{attrs:'list="profile-groups" autocomplete="off" placeholder="'+esc(t('groupHint'))+'"'})}
- <datalist id="profile-groups">${names.filter(n=>validGroup(data,name,n)).map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>
+ ${field(t,'profileName',name,{required:true})}
+ ${selectField({name:'profileType',label:t('profileType'),keys:['','group','member'],value:type,localize:k=>t(k==='group'?'typeGroup':k==='member'?'typeMember':'typeNone')})}
+ <div data-group-field ${type==='member'?'':'hidden'}>${field(t,'profileGroup',p?.group||'',{attrs:'list="profile-groups" autocomplete="off" placeholder="'+esc(t('groupHint'))+'"'})}
+ <datalist id="profile-groups">${names.filter(n=>validGroup(data,name,n)).map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist></div>
  <div><input type="hidden" name="profileColor"></div>
  ${field(t,'oshiSince',p?.since||'',{type:'date'})}${field(t,'profileBio',p?.bio||'',{multiline:true,attrs:'rows="3"'})}
  ${p?.avatar?photo(p.avatar,'oshi-avatar'):''}${upload(t,'profilePhoto')}
