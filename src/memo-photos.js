@@ -1,6 +1,6 @@
 import {esc} from './ui.js?v=organizer1';
 import {imageSource} from './image-view.js';
-import {removeMemory} from './memories.js?v=organizer1';
+import {chooseCover,removeMemory} from './memories.js?v=organizer1';
 import {memoItems,sortMemos} from './organizer.js?v=organizer1';
 
 export function linkedPhotos(data,memo){
@@ -9,7 +9,7 @@ export function linkedPhotos(data,memo){
 }
 export function withPhotos(data,memo){
   if(!memo)return memo;
-  return {...memo,images:[...new Set([...memo.images,...linkedPhotos(data,memo).map(p=>p.src)])]};
+  return {...memo,images:galleryEntries(data,memo).map(e=>e.src)};
 }
 export function selectPhotos(data,liveId,ids,date){
   return linkedPhotos(data,{liveId,photoIds:ids,date}).map(p=>p.id);
@@ -70,4 +70,45 @@ export function askDelete(root,data,m,t,done){
     if(['both','memo'].includes(dialog.returnValue))done(dialog.returnValue==='both');
   };
   dialog.showModal();
+}
+
+// Each gallery entry has exactly one owner: the memo or the photo calendar.
+export function galleryEntries(data,m){
+  const items=m.images.map((src,index)=>({src,index,memoId:m.id}));
+  const linked=linkedPhotos(data,m);
+  const slots=Array.isArray(m.photoSlots)?m.photoSlots:[];
+  const position=p=>slots.includes(p.id)?slots.indexOf(p.id):Infinity;
+  for(const p of linked.sort((a,b)=>position(a)-position(b))){
+    if(!items.some(i=>i.src===p.src))items.splice(position(p),0,{src:p.src,photo:p});
+  }
+  return items;
+}
+export function memoCandidates(data,date,artist='',liveId=''){
+  return memoItems(data).filter(m=>m.date===date&&(!artist||m.artist===artist)&&(!liveId||liveId===m.liveId))
+    .flatMap(m=>m.images.map((src,index)=>({src,index,memoId:m.id,title:m.title,artist:m.artist})));
+}
+export function addToCalendar(data,entries,asCover){
+  const photos=[...data.photos],added=new Map();
+  const ids=entries.map(entry=>{
+    if(entry.photo)return entry.photo.id;
+    const m=memoItems(data).find(m=>m.id===entry.memoId);
+    if(!m||m.images[entry.index]!==entry.src)throw Error('stale');
+    if(!added.has(m.id))added.set(m.id,new Map());
+    const map=added.get(m.id);
+    if(!map.has(entry.index)){
+      const id=crypto.randomUUID();
+      map.set(entry.index,id);
+      photos.push({id,src:entry.src,date:m.date,artists:[m.artist],liveId:m.liveId,
+        category:'concertPhoto',received:'',note:'',credit:'',cover:false});
+    }
+    return map.get(entry.index);
+  });
+  const memos=memoItems(data).map(m=>{
+    const map=added.get(m.id);
+    if(!map)return m;
+    const photoSlots=galleryEntries(data,m).map(e=>e.photo?.id||map.get(e.index)||null);
+    return {...m,photoSlots,images:m.images.filter((_,i)=>!map.has(i)),photoIds:[...(m.photoIds||[]),...map.values()]};
+  });
+  const cover=asCover&&ids[0];
+  return {next:{...data,memos,photos:cover?chooseCover(photos,cover):photos},cover};
 }

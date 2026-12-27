@@ -1,4 +1,4 @@
-import {photoPicker,withPhotos,selectPhotos,askDelete,deleteMemo} from './memo-photos.js';
+import {galleryEntries,addToCalendar,photoPicker,withPhotos,selectPhotos,askDelete,deleteMemo} from './memo-photos.js';
 import {visible,preferences,savePrefs,applyFields,reveal,draftList,storeDraft,readDraft,removeDraft,fillDraft} from './live-entry.js';
 import {bindGallery} from './gallery.js';
 import {snapshotReview,restoreReview,review,dirtySource,stale,undoImport} from './import-review.js';
@@ -347,13 +347,19 @@ function detail(l) {
   <section class="detail-section"><h2>${t('tracking')}</h2><div class="actions">${button(t(l.notGoing?'resume':'notGoing'),'attendance','soft')}
   ${button(t('deleteLive'),'delete','danger')}</div></section>`;
 }
+function oshiSettings(){
+  const colors=[...new Set([memories.oshiColors?.[''],...Object.values(memories.oshiColors||{})].filter(Boolean))];
+  return `<button type="button" class="oshi-settings" data-act="oshi">
+   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22a10 10 0 1 1 10-10c0 6-10 1-8 6 1 2 0 4-2 4Z"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="6.5" r="1"/><circle cx="17" cy="10" r="1"/></svg>
+   <span>${esc(t('oshi'))}</span><span class="swatches" aria-hidden="true">${colors.length?marks(colors):'<i></i>'}</span><span aria-hidden="true">›</span></button>`;
+}
 function settings() {
   const themes={system:'themeSystem',light:'themeLight',dark:'themeDark'};
   return heading(t('settings'),t('local'))+guide.settings()+colorSettings(t,memories.calendarColors)+
     `<section class="settings-section"><h2>${t('appearance')}</h2>
     ${selectField({name:'theme',label:t('themeMode'),keys:themeModes,value:theme.mode,localize:k=>t(themes[k]),attrs:'id="theme-mode"'})}
     ${selectField({name:'language',label:t('language'),keys:locales,value:lang,localize:k=>['简体中文','日本語','English'][locales.indexOf(k)],attrs:'id="language"'})}
-    <div class="actions"> ${button(t('oshi'),'oshi','soft')}</div>${preferences(t)}${draftList(t)}</section>
+    ${oshiSettings()}${preferences(t)}${draftList(t)}</section>
     <section class="settings-section"><h2>${t('dataManagement')}</h2>${button(t('backup'),'export','primary')}<label>${t('restore')}<input id="import" type="file" accept=".json,application/json"></label></section>`;
 }
 const scrollMemory=createScrollMemory();
@@ -487,7 +493,7 @@ function render(preserveFocus=true,transition='') {
   const now=Date.now(), l=activeLive();
   const {wallet,walletAdd,oshiList,oshiDetail,memoArtistPicker}=organizer();
   const screens={today:()=>home({t,link,dots,dateShort,dateLabel,roundName,empty,listCards,expanded},now),
-    calendar:()=>calendar({month,filter,mode,selected,dateLabel,dateShort,t,roundName,card,recordCard,liveSwitch,artistFilter,empty}),list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section><h2>'+t('allMemos')+'</h2><div class="actions">'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t,memory.matchesArtist)+'</section>':''),wallet,oshi:oshiList,'oshi-manage':manageArtists,'oshi-detail':oshiDetail,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t),'memo-artist':()=>memoArtistPicker()+`<form id="new-memo-artist" class="inline"><input name="name" required aria-label="${t('artists')}" placeholder="${t('artistHint')}"><button class="primary" type="submit">${t('addArtist')}</button></form>`,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,memoDateSeed||jstDate(),memoSeed,memoItems(memories),memories),'memo-detail':()=>memoDetail(withPhotos(memories,memoItems(memories).find(m=>m.id===memoId)),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true,{t,imageIndex,liveSummary}),timetable:()=>timetableView(l,{t,imageIndex,empty}),image:()=>viewer(l,false,{t,imageIndex,liveSummary})};
+    calendar:()=>calendar({month,filter,mode,selected,dateLabel,dateShort,t,roundName,card,recordCard,liveSwitch,artistFilter,empty}),list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section class="memory-memos"><div class="mem-day-head"><h2>'+t('allMemos')+'</h2>'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t,memory.matchesArtist)+'</section>':''),wallet,oshi:oshiList,'oshi-manage':manageArtists,'oshi-detail':oshiDetail,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t),'memo-artist':()=>memoArtistPicker()+`<form id="new-memo-artist" class="inline"><input name="name" required aria-label="${t('artists')}" placeholder="${t('artistHint')}"><button class="primary" type="submit">${t('addArtist')}</button></form>`,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,memoDateSeed||jstDate(),memoSeed,memoItems(memories),memories),'memo-detail':()=>memoDetail(withPhotos(memories,memoItems(memories).find(m=>m.id===memoId)),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true,{t,imageIndex,liveSummary}),timetable:()=>timetableView(l,{t,imageIndex,empty}),image:()=>viewer(l,false,{t,imageIndex,liveSummary})};
   const memoryPage=(!view&&page==='memories')||view==='memory-live';
   const nestedMemory=memoryPage&&memory.hasBack();
   const route=memoryPage?JSON.stringify([page,view,view==='memory-live'?current:'',memory.navigationKey()]):JSON.stringify([page,view,view?current:'',view==='round'?currentRound:'',view.startsWith('oshi')||view==='profile-form'?oshiName:'',view.startsWith('memo')?memoId||oshiName:'']);
@@ -506,6 +512,7 @@ function render(preserveFocus=true,transition='') {
     root.querySelector('.header-end').insertAdjacentHTML('beforeend',button(t('quickSave'),'quick-save','text quick-save'));
     shadeFields(editor,l?.rounds.slice(1));
   }
+  if(view==='memo-detail')updateCover();
   loadImages(root);
   schedule((view&&view!=='detail')||memoryPage?[]:lives,now);
   memory.drawRecap();
@@ -544,6 +551,19 @@ function leaveMemo(target){
   if(target==='memory-live')oshiName=memoOriginArtist;
   navigate(target,true);
 }
+function currentEntry(){
+  const m=memoItems(memories).find(item=>item.id===memoId);
+  const deck=root.querySelector('main .photo-deck');
+  return m&&deck?galleryEntries(memories,m)[Number(deck.dataset.index)]:null;
+}
+function updateCover(){
+  const control=root.querySelector('[data-act=memo-cover]');
+  if(!control)return;
+  const active=!!currentEntry()?.photo?.cover;
+  control.textContent=(active?'★ ':'☆ ')+t(active?'coverChosen':'cover');
+  control.setAttribute('aria-pressed',String(active));
+}
+root.addEventListener('gallerychange',updateCover);
 function refreshMemoList(){
   const list=root.querySelector('#memo-results');
   if(!list) return;
@@ -653,6 +673,19 @@ root.addEventListener('click',event=>{
     case 'memo-apply':
       memoFilter(oshiName).groups=[...root.querySelectorAll('#memo-sheet input:checked')].map(box=>box.value);
       root.querySelector('#memo-sheet').close();render();break;
+    case 'memo-cover': run(async()=>{
+      const entry=currentEntry();
+      if(!entry||entry.photo?.cover)return;
+      const {next,cover}=addToCalendar(memories,[entry],true);
+      await saveOrganizer(next);
+      memory.useCover(cover);
+      const memo=memoItems(memories).find(m=>m.id===value);
+      const index=galleryEntries(memories,memo).findIndex(e=>e.photo?.id===cover);
+      const y=window.scrollY;
+      render(false);
+      root.querySelector('main [data-pick="'+index+'"]')?.click();
+      window.scrollTo(0,y);
+    });break;
     case 'memo-edit': memoId=value;navigate('memo-form');break;
     case 'memo-toggle': run(async()=>{await saveOrganizer({...memories,memos:memoItems(memories).map(m=>m.id===value?{...m,done:!m.done}:m)});render();});break;
     case 'memo-delete': {
@@ -864,7 +897,7 @@ root.addEventListener('submit',e=>{
     } else {
       if(!checkLink(['memoLink']))return;
       run(async()=>{const old=memoItems(memories).find(m=>m.id===memoId),remove=f.getAll('removeImage').map(Number),uploaded=await images('memoImages');
-        const m={id:old?.id||crypto.randomUUID(),artist:oshiName,title:get('memoTitle'),date:get('memoDate'),category:get('category'),customCategory:get('customCategory'),body:get('memoBody'),tags:parseTags(get('memoTags')),url:get('memoLink'),liveId:get('liveId'),photoIds:selectPhotos(memories,get('liveId'),f.has('usePhotos')?f.getAll('photoIds'):[],get('memoDate')),images:[...(old?.images||[]).filter((_,i)=>!remove.includes(i)),...uploaded.map(i=>i.src)],pinned:f.has('pinned'),done:old?.done||false};
+        const m={photoSlots:old?.photoSlots,id:old?.id||crypto.randomUUID(),artist:oshiName,title:get('memoTitle'),date:get('memoDate'),category:get('category'),customCategory:get('customCategory'),body:get('memoBody'),tags:parseTags(get('memoTags')),url:get('memoLink'),liveId:get('liveId'),photoIds:selectPhotos(memories,get('liveId'),f.has('usePhotos')?f.getAll('photoIds'):[],get('memoDate')),images:[...(old?.images||[]).filter((_,i)=>!remove.includes(i)),...uploaded.map(i=>i.src)],pinned:f.has('pinned'),done:old?.done||false};
         await saveOrganizer({...memories,memos:[...memoItems(memories).filter(item=>item.id!==m.id),m]});memoId=m.id;navigate('memo-detail',!!old);});
     }
     return;

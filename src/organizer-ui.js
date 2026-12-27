@@ -79,6 +79,7 @@ export function memoDetail(m,t,lives) {
  const l=lives.find(l=>l.id===m.liveId);
  return pinButton(m,t)+title(m.title)+meta(m.artist,m.date,m.customCategory||t(m.category))+tags(m.tags)+
  `<p class="notes memo-body">${esc(m.body)}</p>${gallery(m.images,t)}
+ ${m.images.length?act('☆ '+t('cover'),'memo-cover',m.id,'soft wide memo-cover','aria-pressed="false"'):''}
  <div class="actions">${external(m.url,t('memoLink'))}${l?meta(t('relatedLive'),l.name):''}</div>
  <div class="actions">${act(t('editMemo'),'memo-edit',m.id)}${m.category==='talk'?act(t(m.done?'reopenTalk':'completeTalk'),'memo-toggle',m.id):''}${act(t('remove'),'memo-delete',m.id,'danger')}</div>`;
 }

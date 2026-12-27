@@ -1,4 +1,10 @@
 const words = {
+ coverChosen:['已设为当天封面','この日のカバーに設定済み','Day cover selected'],
+ fromMemo:['从笔记选择','メモから選択','Choose from memos'],
+ memoSource:['笔记照片','メモの写真','Memo photos'],
+ firstCover:['第一张选中的照片设为当天封面','選んだ写真のうち先頭の1枚をこの日のカバーにする','Use the first selected photo as the day cover'],
+ noMemoImages:['当天没有可添加的笔记照片','この日に追加できるメモの写真はありません','No new memo photos for this day'],
+ calendarAdded:['添加所选照片','選んだ写真を追加','Add selected photos'],
  useDayPhotos:['选择当天未关联演出的照片','この日のライブ未設定の写真を選ぶ','Select unassigned photos from this day'],
  noMonthShows:['本月没有演出','今月の公演はありません','No shows this month'],
  usePhotos:['显示这场 Live 的日历照片','このライブの写真を写真カレンダーから選ぶ','Select calendar photos for this Live'],

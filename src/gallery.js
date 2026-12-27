@@ -39,6 +39,7 @@ export function bindGallery(root,t){
     const i=clamp(index,0,picks.length-1);
     if(i===Number(deck.dataset.index)) return;
     deck.dataset.index=String(i);
+    deck.dispatchEvent(new Event('gallerychange',{bubbles:true}));
     picks.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
     const selected=picks[i],strip=selected.parentElement;
     strip.scrollLeft+=selected.getBoundingClientRect().left-strip.getBoundingClientRect().left+(selected.clientWidth-strip.clientWidth)/2;

@@ -265,3 +265,20 @@ html:has(.gallery-viewer[open]) {overflow:hidden}
 .day-memos>*{min-width:0}
 .memory-grid .show-dot,.memory-grid .memo-dot{position:absolute;bottom:.3em;width:.46em;height:.46em;left:.3em;border-radius:50%;background:var(--purple)}
 .memory-grid .memo-dot{left:auto;right:.3em;outline:1px solid var(--paper);border-radius:1px}
+button.oshi-settings,.memo-source summary,.memo-cover.soft{display:flex;align-items:center;gap:.6em;padding:.9em 1em;width:100%;background:var(--lavender);color:var(--purple);border:1px solid currentColor;border-radius:var(--radius-card);font-weight:700;margin-block:1em;text-align:start}
+.oshi-settings .swatches{margin-inline-start:auto;display:flex;align-items:center}
+.oshi-settings .swatches i{display:block;width:1em;height:1em;border-radius:50%;background:var(--oshi,var(--action));border:1px solid var(--line)}
+.oshi-settings .oshi-marks i:nth-child(n+4){display:none}
+.memo-cover.soft{justify-content:center}
+.memo-cover[aria-pressed=true]{background:var(--action);color:var(--action-ink)}
+.memo-source summary{cursor:pointer;justify-content:space-between}
+.memo-source summary::after{content:'⌄'}
+.memo-source[open] summary::after{transform:rotate(180deg)}
+.memo-source label[hidden]{display:none}
+.memo-source small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.memo-source .memo-photo-grid label{min-width:0}
+.mem-calendar-actions + .empty{background:transparent;margin-block:1em 0;padding:0;text-align:center;font-size:.875rem;line-height:1.5}
+.memory-memos{border-top:1px solid var(--line);margin-block-start:1.25rem;padding-block-start:1rem}
+.memory-memos .mem-day-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6em;margin-block:0 .75rem}
+.memory-memos .mem-day-head h2{margin:0}
+.memory-memos .mem-day-head button{font-size:.9rem}
