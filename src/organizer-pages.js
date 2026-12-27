@@ -29,6 +29,7 @@ export function organizerPages({
   oshiName,
   walletMode,
   ticketSearch,
+  listCards,
 }) {
   function walletResults(now) {
     const eligible = lives.filter(walletEligible);
@@ -113,7 +114,17 @@ export function organizerPages({
       }</section>`
     );
   }
-  function oshiDetail() {
+  function pastShows(now) {
+    const scope = artistScope(memories, oshiName);
+    return lives.filter(
+      (l) => scope.show(l) && archived(l, now) && !l.notGoing,
+    );
+  }
+  function oshiHistory(now) {
+    const shows = pastShows(now).sort((a, b) => byShow(b, a, oshiName));
+    return heading(t("liveHistory"), oshiName) + listCards(shows, "list");
+  }
+  function oshiDetail(now) {
     const scope = artistScope(memories, oshiName);
     const p = profiles(memories).find((p) => p.name === oshiName),
       items = memoItems(memories).filter((m) => m.artist === oshiName);
@@ -125,7 +136,7 @@ export function organizerPages({
         photos.some((p) => p.id === a.photoId),
     );
     return `<div class="profile-hero">${avatar ? `<img class="oshi-avatar" ${imageSource(avatar)} alt="">` : `<span class="oshi-avatar avatar-fallback">${esc([...oshiName][0] || "♡")}</span>`}<div><div class="profile-name">${heading(oshiName)}<button type="button" data-act="profile-edit" aria-label="${esc(t("editProfile"))}"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></button></div>${p?.group ? meta(p.group) : ""}${p?.since ? meta(t("fanDays").replace("{n}", Math.max(0, Math.round((Date.parse(jstDate()) - Date.parse(p.since)) / 86400000)))) : ""}</div></div>
- <p class="notes">${esc(p?.bio || "")}</p><div class="profile-stats"><div><strong>${lives.filter((l) => scope.show(l) && archived(l, Date.now()) && !l.notGoing).length}</strong><small>${t("liveTab")}</small></div><button type="button" data-act="oshi-memory"><strong>${photos.length}</strong><small>${t("memoryPhotos")}</small></button><div><strong>${items.length}</strong><small>${t("memoTab")}</small></div></div>
+ <p class="notes">${esc(p?.bio || "")}</p><div class="profile-stats"><button type="button" data-act="oshi-history"><strong>${pastShows(now).length}</strong><small>${t("liveTab")} ›</small></button><button type="button" data-act="oshi-memory"><strong>${photos.length}</strong><small>${t("memoryPhotos")}</small></button><div><strong>${items.length}</strong><small>${t("memoTab")}</small></div></div>
  <div class="actions">${button(t("newMemo"), "memo-new", "primary")}</div>${anniversaries.length ? `<section><h2>${t("anniversaries")}</h2>${anniversaries.map((a) => button(a.name, "oshi-anniversary", "soft wide", `data-id="${esc(a.id)}"`)).join("")}</section>` : ""}<section>${memoBrowser(items, oshiName, lives, t, memories)}</section>`;
   }
   function memoArtistPicker() {
@@ -146,6 +157,7 @@ export function organizerPages({
     walletAdd,
     oshiList,
     oshiDetail,
+    oshiHistory,
     memoArtistPicker,
   };
 }

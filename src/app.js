@@ -3,7 +3,7 @@ import {galleryEntries,addToCalendar,photoPicker,withPhotos,selectPhotos,askDele
 import {visible,preferences,savePrefs,applyFields,reveal,draftList,storeDraft,readDraft,removeDraft,fillDraft} from './live-entry.js';
 import {bindGallery} from './gallery.js';
 import {snapshotReview,restoreReview,review,dirtySource,stale,undoImport} from './import-review.js';
-import {colorSettings,defaults} from './calendar-colors.js';
+import {colorSettings,defaultTicket,performerMarks,dot} from './calendar-colors.js';
 import {missingFields,shadeFields,filterRows} from './completeness.js';
 import {createGuide} from './guide.js';
 import {connectBack,returnFocus} from './navigation.js';
@@ -71,7 +71,10 @@ const cardTime = (l,where) => {
 // Shared record surface for a show and its calendar ticket milestones.
 function recordCard(l, {metadata=[], status='', actions='', incomplete=false, marker=''} = {}) {
   const cover=l.images.find(i=>i.kind==='photo');
-  return `<article class="card live-card${incomplete?' incomplete':''}">${marker}<button class="record" data-act="detail" ${idAttr(l)}>${cover?`<img class="record-thumb" ${imageSource(cover.src)} alt="" loading="lazy">`: `<span class="record-date" aria-hidden="true"><small>${esc(dateLabel(l.date,{month:"short"}))}</small><b>${l.date?Number(l.date.slice(8)):''}</b></span>`}<span class="record-content"><strong>${dots(l.artists,filter[page])}${esc(l.name)}</strong>${meta(...metadata)}</span></button>${status?statusBadge(status):''}${actions?`<div class="card-actions">${actions}</div>`:''}</article>`;
+  const artistMarks=page==='calendar'
+    ? performerMarks(l.artists,memories.oshiColors,filter.calendar).map(dot).join('')
+    : dots(l.artists,filter[page]);
+  return `<article class="card live-card${incomplete?' incomplete':''}">${marker}<button class="record" data-act="detail" ${idAttr(l)}>${cover?`<img class="record-thumb" ${imageSource(cover.src)} alt="" loading="lazy">`: `<span class="record-date" aria-hidden="true"><small>${esc(dateLabel(l.date,{month:"short"}))}</small><b>${l.date?Number(l.date.slice(8)):''}</b></span>`}<span class="record-content"><strong>${artistMarks}${esc(l.name)}</strong>${meta(...metadata)}</span></button>${status?statusBadge(status):''}${actions?`<div class="card-actions">${actions}</div>`:''}</article>`;
 }
 const card = (l, where, marker='') => recordCard(l, {marker,
   incomplete:where==='list'&&missingFields(l).length,metadata:[where==='list'?dateShort(l.date):'',cardTime(l,where),l.venue,where==='list'?l.artists.join(' / '):''],
@@ -80,7 +83,7 @@ const card = (l, where, marker='') => recordCard(l, {marker,
 });
 const listCards = (items,where) => items.length ? items.map(l=>card(l,where)).join('') : empty('none');
 const memory = memoryUI({
-  root,t,esc,dateLabel,language:()=>lang,get:()=>memories,getLives:()=>lives,drawScreen:render,run,onExit:fromHome=>navigate(fromHome?'':page==='oshi'?'oshi-detail':'detail',true),
+  root,t,esc,dateLabel,language:()=>lang,get:()=>memories,getLives:()=>lives,drawScreen:render,run,onExit:fromHome=>navigate(fromHome?'':page==='oshi'&&!current?'oshi-detail':'detail',true),
   save:saveMemories,visibleArtists
 });
 const liveSwitch=()=>`<div class="seg live-switch">${['calendar','list'].map(k=>button(t(k),'live-switch',page===k?'chosen':'',`data-key="${k}" aria-pressed="${page===k}"`)).join('')}</div>`;
@@ -483,7 +486,7 @@ root.addEventListener('change',e=>{
   const section=e.target.closest?.('#artist-manager section');
   if(section)for(const action of section.querySelectorAll('button'))action.disabled=!section.querySelector('input:checked');
 });
-const organizer=()=>organizerPages({t,lang,empty,dateLabel,dateShort,statusBadge,primaryStatus,showButton,savedArtistNames,hidden:hiddenArtists(),oshiName,walletMode,ticketSearch});
+const organizer=()=>organizerPages({t,lang,listCards,empty,dateLabel,dateShort,statusBadge,primaryStatus,showButton,savedArtistNames,hidden:hiddenArtists(),oshiName,walletMode,ticketSearch});
 const loadImages=imageLoader(error=>report(root,storageMessage(error,t)));
 const schedule=createScheduler(refreshDue);
 function refreshDue(){
@@ -498,9 +501,9 @@ function render(preserveFocus=true,transition='') {
   if(!document.querySelector('.oshi-dialog')) theme.setBase(memories.oshiColors?.['']);
   const focused=preserveFocus?captureFocus(root,document.activeElement):null;
   const now=Date.now(), l=activeLive();
-  const {wallet,walletAdd,oshiList,oshiDetail,memoArtistPicker}=organizer();
+  const {wallet,walletAdd,oshiList,oshiDetail,oshiHistory,memoArtistPicker}=organizer();
   const screens={today:()=>home({t,link,dots,dateShort,dateLabel,roundName,empty,listCards,expanded},now),
-    calendar:()=>calendar({month,filter,mode,selected,dateLabel,dateShort,t,roundName,card,recordCard,liveSwitch,artistFilter,empty}),list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section class="memory-memos"><div class="mem-day-head"><h2>'+t('allMemos')+'</h2>'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t,memory.matchesArtist)+'</section>':''),wallet,oshi:oshiList,'oshi-manage':manageArtists,'oshi-detail':oshiDetail,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t,visibleArtists(savedArtistNames())),'memo-artist':()=>memoArtistPicker()+`<form id="new-memo-artist" class="inline"><input name="name" required aria-label="${t('artists')}" placeholder="${t('artistHint')}"><button class="primary" type="submit">${t('addArtist')}</button></form>`,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,memoDateSeed||jstDate(),memoSeed,memoItems(memories),memories),'memo-detail':()=>memoDetail(withPhotos(memories,memoItems(memories).find(m=>m.id===memoId)),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true,{t,imageIndex,liveSummary}),timetable:()=>timetableView(l,{t,imageIndex,empty}),image:()=>viewer(l,false,{t,imageIndex,liveSummary})};
+    calendar:()=>calendar({month,filter,mode,selected,dateLabel,dateShort,t,roundName,card,recordCard,liveSwitch,artistFilter,empty}),list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section class="memory-memos"><div class="mem-day-head"><h2>'+t('allMemos')+'</h2>'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t,memory.matchesArtist)+'</section>':''),wallet,oshi:oshiList,'oshi-manage':manageArtists,'oshi-detail':oshiDetail,'oshi-history':oshiHistory,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t,visibleArtists(savedArtistNames())),'memo-artist':()=>memoArtistPicker()+`<form id="new-memo-artist" class="inline"><input name="name" required aria-label="${t('artists')}" placeholder="${t('artistHint')}"><button class="primary" type="submit">${t('addArtist')}</button></form>`,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,memoDateSeed||jstDate(),memoSeed,memoItems(memories),memories),'memo-detail':()=>memoDetail(withPhotos(memories,memoItems(memories).find(m=>m.id===memoId)),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true,{t,imageIndex,liveSummary}),timetable:()=>timetableView(l,{t,imageIndex,empty}),image:()=>viewer(l,false,{t,imageIndex,liveSummary})};
   const memoryPage=(!view&&page==='memories')||view==='memory-live';
   const nestedMemory=memoryPage&&memory.hasBack();
   const route=memoryPage?JSON.stringify([page,view,view==='memory-live'?current:'',memory.navigationKey()]):JSON.stringify([page,view,view?current:'',view==='round'?currentRound:'',view.startsWith('oshi')||view==='profile-form'?oshiName:'',view.startsWith('memo')?memoId||oshiName:'']);
@@ -612,7 +615,7 @@ root.addEventListener('click',event=>{
   const b=event.target.closest('[data-act]');
   if (!b||busy) return;
   const {act,id,key,index,date,status,round,value}=b.dataset;
-  if(['anniversary-today','detail','ticket','timetable','access-edit','oshi-open','memo-open','edit','edit-round','settings','add'].includes(act)) origin.remember(renderedRoute,b);
+  if(['anniversary-today','detail','ticket','timetable','access-edit','oshi-open','oshi-history','memo-open','edit','edit-round','settings','add'].includes(act)) origin.remember(renderedRoute,b);
   if(['copy-live','artist-add','artist-remove','parse-announcement','add-appearance','platform-tag'].includes(act)) markDirty();
   switch(act) {
     case 'nav': page=key; if(['calendar','list'].includes(key))liveTab=key; current=''; if(key==='memories') memory.start(); navigate(''); break;
@@ -658,6 +661,7 @@ root.addEventListener('click',event=>{
       break;
     }
     case 'oshi-open': oshiName=value;navigate('oshi-detail');break;
+    case 'oshi-history': navigate('oshi-history');break;
     case 'oshi-memory': memory.startForArtist(oshiName);navigate('memory-live');break;
     case 'oshi-anniversary': memory.startForArtist(oshiName,id);navigate('memory-live');break;
     case 'profile-new': oshiName='';navigate('profile-form');break;
@@ -729,6 +733,7 @@ root.addEventListener('click',event=>{
       }));
       break;
     }
+    case 'calendar-oshi':
     case 'oshi':
       editColors({resolveName:n=>existingName(memories,n),names:visibleArtists(savedArtistNames()),colors:memories.oshiColors,t,esc,
         preview:(...args)=>theme.setBase(args.length?args[0]:memories.oshiColors?.['']),
@@ -738,10 +743,7 @@ root.addEventListener('click',event=>{
           render();
         }});
       break;
-    case 'reset-marker': b.form.elements[key].value=defaults[key];break;
-    case 'reset-markers':
-      for(const [name,color] of Object.entries(defaults))b.form.elements[name].value=color;
-      b.form.elements.follow.checked=false;break;
+    case 'reset-marker': b.form.elements.ticket.value=defaultTicket;break;
     case 'settings': navigate('settings'); break;
     case 'guide-open': case 'guide-close': case 'guide-next': case 'guide-prev': guide.action(act,root);break;
     case 'add': guide.finish();addLive(); break;
@@ -795,7 +797,8 @@ root.addEventListener('click',event=>{
       else if(view==='memo-artist') leaveMemo(memoArtistReturn);
       else if (view==='ticket') navigate(backView,true);
       else if (view==='timetable') navigate(timetableBack,true);
-      else if(view==='memory-live'&&page==='oshi')navigate('oshi-detail',true);
+      else if(view==='detail'&&page==='oshi'){current='';navigate('oshi-history',true);}
+      else if(view==='oshi-history'||(view==='memory-live'&&page==='oshi'&&!current))navigate('oshi-detail',true);
       else if (view==='memory-live'||view==='image'||view==='round'||(view==='form'&&current)) navigate('detail',true);
       else navigate('',true);
       break;
@@ -913,7 +916,7 @@ root.addEventListener('submit',e=>{
   }
   if(form.id==='calendar-prefs'){
     e.preventDefault();
-    const calendarColors={...Object.fromEntries(new FormData(form)),follow:form.elements.follow.checked};
+    const calendarColors={ticket:form.elements.ticket.value};
     run(async()=>{await saveMemories({...memories,calendarColors});notice=t('colorsSaved');render();const prefs=root.querySelector('.calendar-prefs');prefs.open=true;prefs.querySelector('summary').focus();});
     return;
   }
