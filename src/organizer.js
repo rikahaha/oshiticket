@@ -43,6 +43,8 @@ export function validateOrganizer(data, stored = () => false) {
       if(!m||!stringFields(m,['id','artist','title','body','category','date','url','liveId','customCategory'])||!m.id||ids.has(m.id)||!m.artist.trim()||!m.title.trim()||!date(m.date)||
         !memoCategories.includes(m.category)||(m.url&&!webUrl(m.url))||typeof m.pinned!=='boolean'||typeof m.done!=='boolean'||
         !Array.isArray(m.tags)||m.tags.some(t=>typeof t!=='string')||!Array.isArray(m.images)||m.images.some(src=>!stored(src)&&!image(src))) throw Error('memo');
+      if(m.photoIds!==undefined&&(!Array.isArray(m.photoIds)||new Set(m.photoIds).size!==m.photoIds.length||
+        m.photoIds.some(id=>typeof id!=='string'||!data.photos?.some(p=>p.id===id&&p.liveId===m.liveId&&(m.liveId||p.date===m.date)))))throw Error('memo photos');
       ids.add(m.id);
     }
   }

@@ -143,3 +143,19 @@ fieldset legend{padding:0 6px;color:var(--purple);font-weight:650;overflow-wrap:
 .memory-screenshot #anniversary-card-image {max-height:calc(100dvh - var(--navigation-height) - env(safe-area-inset-top,0px) - 36px);object-fit:contain}
 .shell:has(.memory-screenshot) > footer {display:none}
 
+
+/* Existing components share these aliases in both appearance modes. */
+:root[data-accent] {
+  --purple:var(--theme-primary);
+  --action:var(--theme-primary);
+  --action-ink:var(--theme-on-primary);
+  --lavender:var(--theme-container);
+  --priority-surface:var(--theme-container);
+  --priority-ink:var(--theme-primary);
+  --priority-border:var(--theme-border);
+  --focus-ring:var(--theme-primary);
+  --selection-overlay:var(--theme-tint);
+  --calendar-show:var(--theme-primary);
+  accent-color:var(--theme-primary);
+}
+:root[data-accent] a:not(.button){color:var(--theme-primary)}

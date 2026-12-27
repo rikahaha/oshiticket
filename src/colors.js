@@ -19,7 +19,7 @@ export function marks(colors) {
     .map(c=>`<i style="--oshi:${c}"></i>`).join('')+'</span>';
 }
 
-export function editColors({names,colors,t,esc,save}) {
+export function editColors({names,colors,t,esc,save,preview=()=>{}}) {
   const opener = document.activeElement, focusRoot = document.querySelector('#app');
   const focused=focusRoot?captureFocus(focusRoot,opener):null;
   const draft = new Map(Object.entries(colors || {}));
@@ -50,6 +50,7 @@ export function editColors({names,colors,t,esc,save}) {
     }
     function change(color) {
       if (color) draft.set(name,color.toUpperCase()); else draft.delete(name);
+      if (name === '') preview(draft.get(''));
       if (name === '') rows.querySelectorAll('section').forEach(r=>r.dispatchEvent(new Event('palette')));
       else refresh();
     }
@@ -84,7 +85,7 @@ export function editColors({names,colors,t,esc,save}) {
     catch (error) { dialog.querySelector('output').textContent = storageMessage(error,t); button.disabled = false; }
   };
   dialog.querySelector('[data-cancel]').onclick = ()=>dialog.close();
-  dialog.onclose = ()=>{dialog.remove();if(opener?.isConnected) opener.focus({preventScroll:true});else if(focusRoot) restoreFocus(focusRoot,focused);};
+  dialog.onclose = ()=>{preview();dialog.remove();if(opener?.isConnected) opener.focus({preventScroll:true});else if(focusRoot) restoreFocus(focusRoot,focused);};
   document.body.append(dialog);
   dialog.showModal();
   dialog.querySelector('[data-cancel]').focus();

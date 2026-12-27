@@ -221,3 +221,10 @@ function dirtySourceForUndo(main, t) {
       "[name=include]:checked",
     );
 }
+export function snapshotReview(main) {
+  const state = states.get(main);
+  return state ? { raw: state.raw, rows: state.rows } : null;
+}
+export function restoreReview(main, state) {
+  if (state) states.set(main, state);
+}

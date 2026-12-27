@@ -1,3 +1,5 @@
+import {gallery} from './gallery.js';
+import {photoPicker} from './memo-photos.js';
 import {imageSource} from './image-view.js';
 import {esc,button,inputField,selectField,emptyState,meta} from './ui.js?v=organizer1';
 import {platformSuggestions,ticketAccess,webUrl,profiles,memoItems,memoCategories,sortMemos} from './organizer.js?v=organizer1';
@@ -50,23 +52,24 @@ export function profileEditor(name,data,t) {
  ${submit(t)}</form>`;
 }
 export function memoCard(m,t,{showArtist=false}={}) {
- return `<article class="memo-card"><button type="button" class="memo-summary" data-act="memo-open" data-value="${esc(m.id)}">
+ return `<article class="memo-card">${pinButton(m,t)}<button type="button" class="memo-summary" data-act="memo-open" data-value="${esc(m.id)}">
  ${m.images[0]?photo(m.images[0],'memo-thumb'):''}<span class="memo-copy">${meta(m.date,showArtist?m.artist:'',m.customCategory||t(m.category))}
- <strong>${m.pinned?'★ ':''}${esc(m.title)}</strong>${m.body?`<span class="memo-excerpt">${esc(m.body)}</span>`:''}</span><span aria-hidden="true">›</span></button>
+ <strong>${esc(m.title)}</strong>${m.body?`<span class="memo-excerpt">${esc(m.body)}</span>`:''}</span><span aria-hidden="true">›</span></button>
  ${tags(m.tags)}${m.category==='talk'?act(t(m.done?'reopenTalk':'completeTalk'),'memo-toggle',m.id,'soft','aria-pressed="'+m.done+'"'):''}</article>`;
 }
 export function memoTimeline(data,t,filter=()=>true) {
- const items=memoItems(data).filter(filter).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+ const items=sortMemos(memoItems(data).filter(filter));
  return items.length?items.map(m=>memoCard(m,t,{showArtist:true})).join(''):emptyState(t('noMemos'));
 }
-export function memoEditor(m,artist,lives,t,today,liveId='',allMemos=[]) {
+export function memoEditor(m,artist,lives,t,today,liveId='',allMemos=[],data={photos:[]}) {
  return title(t(m?'editMemo':'newMemo'))+meta(artist)+`<form id="memo-form">
  ${field(t,'memoTitle',m?.title||'',{required:true})}${field(t,'memoDate',m?.date||today,{type:'date',required:true})}
  ${selectField({name:'category',label:t('memoCategory'),keys:memoCategories,value:m?.category||'conversation',localize:t})}
- ${field(t,'customCategory',m?.customCategory||'',{attrs:'list="memo-categories"'})}<datalist id="memo-categories">${[...new Set(allMemos.map(m=>m.customCategory).filter(Boolean))].map(cat=>`<option value="${esc(cat)}"></option>`).join('')}</datalist>
+ ${field(t,'customCategory',m?.customCategory||'',{attrs:'list="memo-categories"'})}<datalist id="memo-categories">${[...new Set(allMemos.filter(item=>item.artist===artist).map(m=>(m.customCategory||'').trim()).filter(Boolean))].map(cat=>`<option value="${esc(cat)}"></option>`).join('')}</datalist>
  ${field(t,'memoBody',m?.body||'',{multiline:true,attrs:'rows="6"'})}
  ${field(t,'memoTags',m?.tags.join(', ')||'')}${field(t,'memoLink',m?.url||'',{type:'url'})}
- ${selectField({name:'liveId',label:t('relatedLive'),keys:['',...lives.map(l=>l.id)],value:m?.liveId||liveId,localize:id=>id?lives.find(l=>l.id===id)?.name||id:t('noRelatedLive')})}
+ ${selectField({name:'liveId',label:t('relatedLive'),keys:['',...lives.map(l=>l.id)],value:m?.liveId??liveId,localize:id=>id?lives.find(l=>l.id===id)?.name||id:t('noRelatedLive')})}
+ <div id="photo-links" data-date="${esc(m?.date||today)}" data-live="${esc(m?.liveId??liveId)}">${photoPicker(data,t,m?.liveId??liveId,m?.photoIds,m?.date||today)}</div>
  ${m?.images.length?`<div class="memo-images">${m.images.map((src,i)=>`<label>${photo(src)}<input type="checkbox" name="removeImage" value="${i}"> ${esc(t('remove'))}</label>`).join('')}</div>`:''}
  ${upload(t,'memoImages',true)}<label class="memory-check"><input type="checkbox" name="pinned" ${m?.pinned?'checked':''}> ${esc(t('pinMemo'))}</label>
  ${submit(t)}</form>`;
@@ -74,8 +77,51 @@ export function memoEditor(m,artist,lives,t,today,liveId='',allMemos=[]) {
 export function memoDetail(m,t,lives) {
  if(!m) return emptyState(t('noMemos'));
  const l=lives.find(l=>l.id===m.liveId);
- return title(m.title)+meta(m.artist,m.date,m.customCategory||t(m.category))+tags(m.tags)+
- `<p class="notes memo-body">${esc(m.body)}</p><div class="memo-gallery">${m.images.map((src,i)=>`<button type="button" data-act="memo-preview" aria-label="${esc(t('photo'))} ${i+1}">${photo(src)}</button>`).join('')}</div>
+ return pinButton(m,t)+title(m.title)+meta(m.artist,m.date,m.customCategory||t(m.category))+tags(m.tags)+
+ `<p class="notes memo-body">${esc(m.body)}</p>${gallery(m.images,t)}
+ ${m.images.length?act('☆ '+t('cover'),'memo-cover',m.id,'soft wide memo-cover','aria-pressed="false"'):''}
  <div class="actions">${external(m.url,t('memoLink'))}${l?meta(t('relatedLive'),l.name):''}</div>
  <div class="actions">${act(t('editMemo'),'memo-edit',m.id)}${m.category==='talk'?act(t(m.done?'reopenTalk':'completeTalk'),'memo-toggle',m.id):''}${act(t('remove'),'memo-delete',m.id,'danger')}</div>`;
+}
+
+const filters=new Map();
+export function memoFilter(artist){
+ if(!filters.has(artist)) filters.set(artist,{kind:'',groups:[],query:'',expanded:false});
+ return filters.get(artist);
+}
+const folded=s=>String(s||'').normalize('NFKC').toLowerCase().trim();
+const pinButton=(m,t)=>act('','memo-pin',m.id,'memo-pin',`aria-label="${esc(t(m.pinned?'memoUnpin':'pinMemo'))}" aria-pressed="${!!m.pinned}"`);
+export function memoResults(items,state,lives,t){
+ const q=folded(state.query);
+ const names=new Map(lives.map(l=>[l.id,l.name]));
+ const matches=sortMemos(items.filter(m=>
+  (!state.kind||(state.kind==='pinned'?m.pinned:m.category===state.kind)) &&
+  (!state.groups.length||state.groups.includes((m.customCategory||'').trim())) &&
+  (!q||[m.title,m.body,...m.tags,m.customCategory,names.get(m.liveId)].some(v=>folded(v).includes(q)))));
+ if(!matches.length) return emptyState(t(items.length?'memoNone':'noMemos'));
+ const count=matches.filter(m=>m.pinned).length;
+ return matches.map((m,i)=>(count&&i===0?'<h3>'+t('memoPinned')+'</h3>':count&&i===count?'<h3>'+t('memoRest')+'</h3>':'')+memoCard(m,t)).join('');
+}
+export function memoBrowser(items,artist,lives,t){
+ const state=memoFilter(artist);
+ const groups=new Map();
+ for(const m of items){
+  const name=(m.customCategory||'').trim();
+  if(name) groups.set(name,(groups.get(name)||0)+1);
+ }
+ state.groups=state.groups.filter(name=>groups.has(name));
+ const choices=['','pinned',...memoCategories].map(k=>{
+  const count=items.filter(m=>!k||(k==='pinned'?m.pinned:m.category===k)).length;
+  return `<option value="${k}" ${state.kind===k?'selected':''}>${esc(t(k==='pinned'?'memoPinned':k||'memoAll'))} (${count})</option>`;
+ }).join('');
+ return `<div class="memo-tools"><h2>${t('memoTab')}</h2>
+ <select id="memo-kind" aria-label="${t('memoCategory')}">${choices}</select>
+ ${act(t('memoFind'),'memo-find','','text','aria-expanded="'+state.expanded+'"')}</div>
+ <input id="memo-search" type="search" aria-label="${t('memoFind')}" placeholder="${t('memoFind')}" value="${esc(state.query)}" ${state.expanded?'':'hidden'}>
+ ${groups.size?act((state.groups.length?state.groups.join(' · '):t('customCategory'))+' ⌄','memo-groups','','soft memo-groups'):''}
+ <dialog id="memo-sheet" aria-label="${t('customCategory')}"><h2>${t('customCategory')}</h2>
+ <input type="search" id="memo-group-search" aria-label="${t('memoGroupFind')}" placeholder="${t('memoGroupFind')}">
+ <div class="group-options">${[...groups].map(([name,count])=>`<label><input type="checkbox" value="${esc(name)}" ${state.groups.includes(name)?'checked':''}>${esc(name)} (${count})</label>`).join('')}</div>
+ <div class="actions">${act(t('back'),'memo-cancel')}${act(t('memoClear'),'memo-clear')}${act(t('memoApply'),'memo-apply','','primary')}</div></dialog>
+ <div id="memo-results">${memoResults(items,state,lives,t)}</div>`;
 }

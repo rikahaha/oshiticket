@@ -64,8 +64,12 @@ export function chooseCover(photos,id) {
   const photo=photos.find(p=>p.id===id);
   return photo ? photos.map(p=>p.date===photo.date?{...p,cover:p.id===id}:p) : photos;
 }
+export function unlinkPhoto(data,id) {
+  if(!data.memos)return data;
+  return {...data,memos:data.memos.map(m=>m.photoIds?.includes(id)?{...m,photoIds:m.photoIds.filter(x=>x!==id)}:m)};
+}
 export function removeMemory(data,id) {
-  return {...data,photos:data.photos.filter(p=>p.id!==id),anniversaries:data.anniversaries.map(a=>({ ...a,photoId:a.photoId===id?'':a.photoId,
+  return {...unlinkPhoto(data,id),photos:data.photos.filter(p=>p.id!==id),anniversaries:data.anniversaries.map(a=>({ ...a,photoId:a.photoId===id?'':a.photoId,
     ...(a.share?.background===id?{share:{...a.share,background:''}}:{}) }))};
 }
 export function dueAnniversaries(anniversaries,today) {

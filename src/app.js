@@ -1,4 +1,7 @@
-import {review,dirtySource,stale,undoImport} from './import-review.js';
+import {galleryEntries,addToCalendar,photoPicker,withPhotos,selectPhotos,askDelete,deleteMemo} from './memo-photos.js';
+import {visible,preferences,savePrefs,applyFields,reveal,draftList,storeDraft,readDraft,removeDraft,fillDraft} from './live-entry.js';
+import {bindGallery} from './gallery.js';
+import {snapshotReview,restoreReview,review,dirtySource,stale,undoImport} from './import-review.js';
 import {colorSettings,defaults} from './calendar-colors.js';
 import {missingFields,shadeFields,filterRows} from './completeness.js';
 import {createGuide} from './guide.js';
@@ -13,7 +16,7 @@ import {viewer,timetableView} from './viewers.js';
 import {storageMessage,report} from './errors.js';
 import {createScheduler} from './scheduler.js';
 import {ticketAccess,hasTicketAccess,parseTags,webUrl,profiles,memoItems,organizerArtists,validateTicketAccess} from './organizer.js?v=organizer1';
-import {ticketEditor,profileEditor,memoTimeline,memoEditor,memoDetail} from './organizer-ui.js?v=organizer1';
+import {ticketEditor,profileEditor,memoTimeline,memoFilter,memoResults,memoEditor,memoDetail} from './organizer-ui.js?v=organizer1';
 import {colorsFor,marks,editColors} from './colors.js?v=organizer1';
 import {memoryUI} from './memory-ui.js?v=storage4';
 import {memoryLabel} from './memory-labels.js?v=ui3';
@@ -31,7 +34,7 @@ let selected = jstDate(), month = selected.slice(0,7), mode = 'allDays', history
 let currentRound = '';
 let filter = {calendar:'',list:''}, search = '', expanded = false, imageIndex = 0, backView = '', timetableBack = '', draftArtists = [], notice = '', busy = false;
 let walletMode='upcoming',liveTab='calendar',oshiName='',memoId='',memoReturn='',memoSeed='',memoArtistReturn='',memoFormBack='',accessReturn='',ticketSearch='';
-let parsedDraftArtists=[];
+let parsedDraftArtists=[],memoDateSeed='',memoOriginArtist='';
 const t = key => memoryLabel(key,lang) ?? translator(lang)(key);
 const guide=createGuide(t);
 const link = (url,label,cls = 'soft') => {
@@ -92,12 +95,12 @@ function field(k, val='', required=false, label=k) {
   return inputField({name:k,label:t(label),value:val,type,required,multiline:k==='notes'||k==='price',attrs:k==='notes'?'rows="4"':k==='price'?'rows="3"':''});
 }
 const methodSelect = method => selectField({name:'method',label:t('method'),keys:methods,value:method,localize:t});
-const roundInputs = r => field('roundName',r?.name||'',false,'roundName')+methodSelect(r?.method||'unspecified')+
-  roundFields.map(k=>field(k,r?.[k]||'')).join('')+statusSelect(r?.status||'waiting');
+const roundInputs = (r,live=false) => field('roundName',r?.name||'',false,'roundName')+methodSelect(r?.method||'unspecified')+
+  roundFields.filter(k=>!live||k!=='saleUrl').map(k=>field(k,r?.[k]||'')).join('')+statusSelect(r?.status||'waiting');
 function copyPicker() {
   if (!lives.length) return '';
   const choices=[...lives].sort((a,b)=>byShow(b,a));
-  return `<div class="copy-picker"><label>${t('copyLive')}
+  return `${button(t("copyLive"),"toggle-copy","text copy-toggle","aria-expanded=false aria-controls=copy-body")}<div id="copy-body" class="copy-picker" hidden><label>${t('copyLive')}
     <select id="copy-source" aria-describedby="copy-help"><option value="">${t('chooseLive')}</option>
       ${choices.map(l=>`<option value="${esc(l.id)}">${esc([l.name,l.date,l.time,l.venue].filter(Boolean).join(' · '))}</option>`).join('')}
     </select></label><small id="copy-help">${t('copyHelp')}</small>
@@ -115,15 +118,19 @@ function copyIntoForm() {
   draftArtists=[...live.artists]; parsedDraftArtists=[];
   document.querySelector('#artist-input').value='';
   document.querySelector('#chips').innerHTML=chips();
-  if(live.venue) form.querySelector('details').open=true;
+  if(live.venue) form.querySelector('.advanced-form').open=true;
   shadeFields(form);
   document.querySelector('#copy-result').textContent=t('copiedLive');
 }
-const announcementPanel = () => `<section class="announcement">${button(t('pasteAnnouncement'),'toggle-announcement','soft','aria-expanded="false" aria-controls="announcement-panel"')}
-  <p class="muted">${t('pasteIntro')}</p><div id="announcement-panel" hidden><p class="muted">${t('pasteHint')}</p>
-  <label>${t('announcementText')}<textarea id="announcement-text" rows="6" placeholder="${esc(t('pasteExample'))}"></textarea></label>
-  ${button(t('previewShows'),'parse-announcement','soft')}
-  <p id="announcement-status" role="status"></p><div id="announcement-preview"></div></div></section>`;
+const announcementPanel = () => `<section class="announcement">${button(t('pasteAnnouncement'),'toggle-announcement','entry-toggle','aria-expanded="true" aria-controls="announcement-panel"')}
+  <div id="announcement-panel">
+  <label><span class="muted">${t('pasteIntro')}</span><textarea id="announcement-text" rows="3" placeholder="${esc(t('pasteExample'))}"></textarea></label>
+  ${button(t('previewShows'),'parse-announcement','primary wide')}</div>
+  <p id="announcement-status" role="status"></p><div id="announcement-preview"></div></section>`;
+function expandSource(open){
+ root.querySelector('#announcement-panel').hidden=!open;
+ root.querySelector('[data-act=toggle-announcement]').setAttribute('aria-expanded',String(open));
+}
 const appearanceFields = (parts,offset=0) => parts.map((a,j)=>{const i=j+offset;return `<div class="appearance-fields">${['artist','stage','appearanceTime','meetTime'].map(k=>field(k+'-'+i,a[k]||'',false,k)).join('')}</div>`;}).join('');
 const parsedTags = l => [...new Set(l.appearances.map(a=>a.artist))];
 const schedules = l => l.appearances.filter(a=>a.stage||a.appearanceTime||a.meetTime);
@@ -133,7 +140,7 @@ const readAppearances = container => [...container.querySelectorAll('.appearance
 ).filter(a=>a.artist);
 const pastedRoundFields = rounds => rounds.map((r,i)=>{
   const keys=r.method==='lottery'?['lotteryStart','deadline','result','payment']:['sale','saleEnd'];
-  return `<fieldset class="pasted-round" data-method="${r.method||'firstCome'}"><legend>${esc(r.name||t('saleRounds'))}</legend>${['roundName',...keys].map(k=>field(k+'-'+i,r[k==='roundName'?'name':k]||'',false,k)).join('')}</fieldset>`;
+  return `<fieldset class="pasted-round" data-method="${esc(r.method||'firstCome')}"><legend>${esc(r.name||t('saleRounds'))}</legend>${['roundName',...keys].map(k=>field(k+'-'+i,r[k==='roundName'?'name':k]||'',false,k)).join('')}</fieldset>`;
 }).join('');
 const readPastedRounds = container => [...container.querySelectorAll('.pasted-round')].map((group,i)=>{
   const get=k=>group.querySelector('[name="'+k+'-'+i+'"]')?.value.trim()||'';
@@ -161,10 +168,14 @@ async function previewAnnouncements() {
     displayRows(rows,forceBatch);
   });
   updateSelection();
+  const main=root.querySelector('main');
+  if(!main?.querySelector('#live-form'))return;
+  if(snapshotReview(main)?.raw===raw&&!main.querySelector('#announcement-form'))expandSource(false);
+  applyFields(main,t);persist();
 }
-function displayRows(rows,forceBatch){
+function displayRows(rows,forceBatch,restoring=false){
   const status=root.querySelector('#announcement-status');
-  if(!forceBatch&&rows.length===1&&!lives.some(l=>sameShow(l,rows[0]))) {
+  if(!forceBatch&&rows.length===1&&(restoring||!lives.some(l=>sameShow(l,rows[0])))) {
     const l=rows[0],form=root.querySelector('#live-form');
     const slot=form.querySelector('#parsed-info');
     slot.innerHTML=`<div class="parsed-hints">${parsingHints(l)}</div>`;
@@ -181,7 +192,7 @@ function displayRows(rows,forceBatch){
     draftArtists=[...new Set([...draftArtists,...parsedDraftArtists,...readAppearances(form).map(a=>a.artist)])];
     root.querySelector('#chips').innerHTML=chips();
     root.querySelector('#announcement-preview').replaceChildren();
-    form.querySelector('details').open=true;
+    form.querySelector('.advanced-form').open=true;
     status.textContent=t('announcementFilled')+' '+(parsedTags(l).length?t('detectedTags')+' '+parsedTags(l).join(' · '):t('noDetectedTags'));
     return;
   }
@@ -227,7 +238,7 @@ function updateSelection() {
 function revealError(input) {
   const row=input.closest('.announcement-result');
   if(row?.hidden){input.form.querySelector('#only-missing').checked=false;filterRows(input.form);}
-  const details=input.closest('details');
+  reveal(root,input.name);const details=input.closest('details');
   if(details) details.open=true;
   input.scrollIntoView({block:'center'});
   input.reportValidity();
@@ -260,7 +271,7 @@ function saveAnnouncements(form) {
         ...extra.map(r=>({...roundTemplate(),...r,saleUrl:data.saleUrl}))]});
   }
   run(async()=>{
-    await commit([...lives,...additions]);
+    await commit([...lives,...additions]);finishDraft();
     if(additions.length===1) { current=additions[0].id; afterCreate(); }
     else if(fromWallet){current='';navigate('wallet-add');}
     else { page='list'; liveTab='list'; current=''; history=additions.every(l=>archived(l,Date.now())); filter.list=''; search=''; navigate(''); }
@@ -272,18 +283,18 @@ function form(l) {
   draftArtists=[...(l?.artists || [])]; parsedDraftArtists=[];
   const f=k=>field(k,l?.[k]??(k==='date'?(page==='calendar'?selected:jstDate()):''),k==='name');
   const available = savedArtistNames();
-  return heading(t(l?'edit':'add'),t('optional'))+(l?'':announcementPanel())+`<form id="live-form">
+  return heading(t(l?'edit':'add'))+(l?'':'<output id=entry-status role=status></output>'+draftList(t,draftId)+announcementPanel())+`<form id="live-form">
   ${l?'':copyPicker()}
   ${f('name')}${f('date')}
-  <label for="artist-input">${t('artists')}</label><div id="chips">${chips()}</div>
+  <div data-optional="artists"><label for="artist-input">${t('artists')}</label><div id="chips">${chips()}</div>
   <div class="inline"><input id="artist-input" placeholder="${t('artistHint')}" list="known-artists"><datalist id="known-artists">${available.map(a=>`<option value="${esc(a)}"></option>`).join('')}</datalist>${button(t('addArtist'),'artist-add','soft')}</div>
-  ${f('announcement')}<div id="parsed-info"></div>
+  </div>${f('venue')}<div class="form-pair">${f('doors')}${f('time')}</div>${f('announcement')}${field('saleUrl',l?.rounds[0]?.saleUrl||'')}<div id="parsed-info"></div>
   <details class="advanced-form" ${l?'open':''}><summary>${t('details')} · JST</summary>
-  <fieldset><legend>${t('liveInfo')}</legend><div class="form-pair">${f('time')}${f('doors')}</div>${['end','venue','price','admissionPerk'].map(f).join('')}</fieldset>
+  <fieldset><legend>${t('liveInfo')}</legend>${['end','price','admissionPerk'].map(f).join('')}</fieldset>
   <fieldset><legend>${t('ticketInfo')}</legend>${['saleLinkText','salePeriodText','official',...pickupNodes,'pickupUrl'].map(f).join('')}</fieldset>
-  <section><h2>${t('artistSchedule')}</h2><div id="appearances">${appearanceFields(l?.appearances||[])}</div>
+  <section data-optional="artistSchedule"><h2>${t('artistSchedule')}</h2><div id="appearances">${appearanceFields(l?.appearances||[])}</div>
   ${button(t('addAppearance'),'add-appearance','soft')}</section>
-  <fieldset><legend>${esc(roundName(l?.rounds[0]||{}))}</legend>${roundInputs(l?.rounds[0])}</fieldset><div id="pasted-rounds"></div>${f('notes')}</details>
+  <fieldset><legend>${esc(roundName(l?.rounds[0]||{}))}</legend>${roundInputs(l?.rounds[0],true)}</fieldset><div id="pasted-rounds"></div></details>${f('notes')}<div class="entry-more" hidden>${button(t('moreFields'),'toggle-more','text','aria-expanded=false')}</div>
   <button class="primary wide" type="submit">${t('save')}</button></form>`;
 }
 const chips = () => draftArtists.map((a,i)=>button(a+' ×','artist-remove','soft',`data-index="${i}" aria-label="${esc(t('remove')+' '+a)}"`)).join('');
@@ -300,6 +311,7 @@ function roundForm(l) {
 function detail(l) {
   if (!l) return '';
   const missing=missingFields(l);
+  l={...l};for(const k of fields)if(!visible(k))l[k]='';if(!visible('artistSchedule'))l.appearances=[];if(!visible('artists'))l.artists=[];
   const hints=missing.length?'<div class="missing-values">'+missing.map(k=>'<span class="missing-field">'+esc(t(k))+'　—</span>').join('')+'</div>':'';
   return liveSummary(l)+hints+
   `<div class="chips">${l.artists.map(a=>`<span class="badge">${dots([a])}${esc(a)}</span>`).join('')}</div>
@@ -316,24 +328,30 @@ function detail(l) {
     ${a.appearanceTime?meta(t('appearanceTime')+' '+a.appearanceTime):''}
     ${a.meetTime?meta(t('meetTime')+' '+a.meetTime):''}</div>`).join('')}</section>`:''}
   <section><h2>${t('saleRounds')}</h2>
-    ${l.saleLinkText&&!l.rounds.some(r=>r.saleUrl)?meta(t('saleLinkText')+' · '+l.saleLinkText):''}
-    ${l.salePeriodText?meta(t('salePeriodText')+' · '+l.salePeriodText):''}
+    
+    
     ${l.rounds.map((r,i)=>`<div class="round-card"><h3>${esc(roundName(r))}</h3>
-    ${meta(t(r.method),r.platform,i===0&&pending(r.status)&&!r.paused?t(roundPhase(r)):'',r.paused?t('paused'):'')}
-    ${milestoneSummary(r,nodes)}
+    ${meta(t(r.method),visible('platform')?r.platform:'',i===0&&pending(r.status)&&!r.paused?t(roundPhase(r)):'',r.paused?t('paused'):'')}
+    ${milestoneSummary(r,nodes.filter(visible))}
     ${i===0?statusSelect(r.status,true):statusBadge(roundPhase(r))}
-    <div class="actions">${link(r.saleUrl,t('saleUrl'))}${link(r.paymentUrl,t('paymentUrl'))}
+    <div class="actions">${link(visible('saleUrl')?r.saleUrl:'',t('saleUrl'))}${link(visible('paymentUrl')?r.paymentUrl:'',t('paymentUrl'))}
     ${button(t('editRound'),'edit-round','soft','data-round="'+esc(r.id)+'"')}
     ${r.paused?button(t('resumeRound'),'resume-round','soft','data-round="'+esc(r.id)+'"'):''}</div></div>`).join('')}
     <div class="actions">${button(t('addRound'),'add-round','soft')}
     ${purchased(l)&&l.rounds.some(r=>pending(r.status)&&!r.paused)?button(t('stopOther'),'stop-other','soft'):''}</div></section>
-  <section><h2>${t('notes')}</h2><p class="notes">${esc(l.notes||'—')}</p></section>
-  <section><h2>${t('attachments')}</h2><div class="chips">${l.images.map((i,index)=>i.kind==='timetable'?'':button(t(i.kind)+' '+(1+l.images.slice(0,index).filter(a=>a.kind===i.kind).length),'image','soft',`data-index="${index}" title="${esc(i.name)}"`)).join('')}</div>
-  <div class="upload"><label>${t('upload')}<select id="image-kind"><option value="ticket">${t('ticket')}</option><option value="timetable">${t('timetable')}</option><option value="photo">${t('photo')}</option></select></label><input type="file" id="images" accept="image/*" multiple aria-label="${t('upload')}"></div></section>
-  <section class="detail-section"><h2>${t('memoryActionsGroup')}</h2><div class="actions">${button(t('recordDay'),'record-day','soft')}${button(t('addAnniversary'),'live-anniversary','soft')}${button(t('memoForLive'),'live-memo','soft')}${button(t('oshi'),'oshi','soft')}</div></section>
+  <section ${visible("notes")?"":"hidden"}><h2>${t('notes')}</h2><p class="notes">${esc(l.notes||'—')}</p></section>
+  <section ${visible("attachments")?"":"hidden"}><h2>${t('attachments')}</h2><div class="chips">${l.images.map((i,index)=>i.kind==='timetable'?'':button(t(i.kind)+' '+(1+l.images.slice(0,index).filter(a=>a.kind===i.kind).length),'image','soft',`data-index="${index}" title="${esc(i.name)}"`)).join('')}</div>
+  <div class="upload" ${visible("attachments")?"":"hidden"}><label>${t('upload')}<select id="image-kind"><option value="ticket">${t('ticket')}</option><option value="timetable">${t('timetable')}</option><option value="photo">${t('photo')}</option></select></label><input type="file" id="images" accept="image/*" multiple aria-label="${t('upload')}"></div></section>
+  <section class="detail-section"><h2>${t('memoryActionsGroup')}</h2><div class="actions">${button(t('recordDay'),'record-day','soft')}${button(t('addAnniversary'),'live-anniversary','soft')}${button(t('memoForLive'),'live-memo','soft')} ${button(t('oshi'),'oshi','soft')}</div>${preferences(t)}${draftList(t)}</section>
   ${memoItems(memories).some(m=>m.liveId===l.id)?`<section><h2>${t('memoTab')}</h2>${memoTimeline(memories,t,m=>m.liveId===l.id)}</section>`:''}
   <section class="detail-section"><h2>${t('tracking')}</h2><div class="actions">${button(t(l.notGoing?'resume':'notGoing'),'attendance','soft')}
   ${button(t('deleteLive'),'delete','danger')}</div></section>`;
+}
+function oshiSettings(){
+  const colors=[...new Set([memories.oshiColors?.[''],...Object.values(memories.oshiColors||{})].filter(Boolean))];
+  return `<button type="button" class="oshi-settings" data-act="oshi">
+   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22a10 10 0 1 1 10-10c0 6-10 1-8 6 1 2 0 4-2 4Z"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="6.5" r="1"/><circle cx="17" cy="10" r="1"/></svg>
+   <span>${esc(t('oshi'))}</span><span class="swatches" aria-hidden="true">${colors.length?marks(colors):'<i></i>'}</span><span aria-hidden="true">›</span></button>`;
 }
 function settings() {
   const themes={system:'themeSystem',light:'themeLight',dark:'themeDark'};
@@ -341,29 +359,93 @@ function settings() {
     `<section class="settings-section"><h2>${t('appearance')}</h2>
     ${selectField({name:'theme',label:t('themeMode'),keys:themeModes,value:theme.mode,localize:k=>t(themes[k]),attrs:'id="theme-mode"'})}
     ${selectField({name:'language',label:t('language'),keys:locales,value:lang,localize:k=>['简体中文','日本語','English'][locales.indexOf(k)],attrs:'id="language"'})}
-    <div class="actions">${button(t('oshi'),'oshi','soft')}</div></section>
+    ${oshiSettings()}${preferences(t)}${draftList(t)}</section>
     <section class="settings-section"><h2>${t('dataManagement')}</h2>${button(t('backup'),'export','primary')}<label>${t('restore')}<input id="import" type="file" accept=".json,application/json"></label></section>`;
 }
 const scrollMemory=createScrollMemory();
 const origin=returnFocus(root);
-const syncBack=connectBack(root,()=>busy);
-let dirty=false, newDraft=null;
-const isEditor=()=>['form','round','memo-form','profile-form','access-edit'].includes(view);
-function markDirty(){ if(isEditor()) dirty=true; }
-window.addEventListener('beforeunload',e=>{
-  if(dirty||newDraft){e.preventDefault();e.returnValue='';}
+const closeGallery=bindGallery(root,t);
+const syncBack=connectBack(root,()=>{
+  const dialog=root.querySelector('#delete-memo[open]');
+  if(dialog){dialog.close();return true;}
+  return closeGallery()||busy;
 });
-
-// Keep the form nodes only for an unsaved new Live, in this tab's memory.
-// This preserves manual corrections, selection and expanded rows without
-// writing private drafts or ticket information to localStorage.
+let dirty=false,draftId='',saveTimer;
+const isEditor=()=>['form','round','memo-form','profile-form','access-edit'].includes(view);
+const isNew=()=>view==='form'&&!current;
+function persist(){
+  window.clearTimeout(saveTimer);
+  if(!dirty||!isNew())return true;
+  const main=root.querySelector('main'),out=main.querySelector('#entry-status');
+  if(!out)return false;
+  try{
+    draftId=draftId||crypto.randomUUID();
+    storeDraft(main,draftId,draftArtists,parsedDraftArtists,snapshotReview(main));
+    out.textContent=t('draftSaved');return true;
+  }catch{out.textContent=t('draftError');return false;}
+}
+function scheduleDraft(){
+  if(!dirty||!isNew())return;
+  window.clearTimeout(saveTimer);
+  root.querySelector('#entry-status').textContent=t('draftSaving');
+  saveTimer=window.setTimeout(persist,350);
+}
+function markDirty(){if(isEditor()){dirty=true;scheduleDraft();}}
+function finishDraft(){
+  window.clearTimeout(saveTimer);
+  try{removeDraft(draftId);}catch{report(root,t('draftError'));}
+  draftId='';dirty=false;
+}
+window.addEventListener('pagehide',persist);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();});
+root.addEventListener('toggle',scheduleDraft,true);
+root.addEventListener('click',e=>{if(e.target.closest?.('[data-act=toggle-announcement],[data-act=show-field],[data-act=undo-import]'))scheduleDraft();});
+window.addEventListener('beforeunload',e=>{
+  if(dirty&&(!isNew()||!persist())){e.preventDefault();e.returnValue='';}
+});
+function resumeDraft(id){
+  if(dirty&&!persist())return;
+  try{
+    const d=readDraft(id);
+    if(!d)return;
+    if(view==='settings')fromWallet=false;
+    current='';draftId=id;navigate('form');
+    const main=root.querySelector('main');
+    if(d.review)displayRows(d.review.rows,d.batch,true);
+    const parts=main.querySelector('#appearances');
+    parts.innerHTML=appearanceFields(Array.from({length:d.count},()=>({})));
+    draftArtists=d.artists;parsedDraftArtists=d.parsed;
+    main.querySelector('#chips').innerHTML=chips();
+    applyFields(main,t);fillDraft(main,d);restoreReview(main,d.review);
+    expandSource(d.expanded);
+    for(const row of main.querySelectorAll('.announcement-result')){
+      row.querySelector('.preview-name').textContent=row.querySelector('[name=name]').value;
+      row.querySelector('.preview-meta').textContent=['date','time','venue'].map(k=>row.querySelector('[name='+k+']').value).filter(Boolean).join(' · ');
+      shadeFields(row);
+    }
+    if(d.batch)filterRows(main.querySelector('#announcement-form'));
+    shadeFields(main.querySelector('#live-form'));updateSelection();
+    if(stale(main))dirtySource(main,t);
+    main.querySelector('#entry-status').textContent=t('draftRestored');
+    dirty=true;window.scrollTo(0,d.scroll);
+  }catch{draftId='';navigate('form');report(root,t('draftError'));}
+}
 function leaveEditor(){
-  if(!dirty) return true;
-  if(view==='form'&&!current){
-    newDraft={main:root.querySelector('main'),artists:draftArtists,parsed:parsedDraftArtists,scroll:window.scrollY};
-    return true;
-  }
-  return confirm(t('discardChanges'));
+  if(!dirty)return true;
+  if(!isNew())return confirm(t('discardChanges'));
+  if(root.querySelector('#leave-draft'))return false;
+  persist();
+  const dialog=document.createElement('dialog');dialog.className='oshi-dialog';dialog.id='leave-draft';
+  dialog.innerHTML=`<h2>${t('draftQuestion')}</h2><form method="dialog"><button value="keep" class="primary wide">${t('keepDraft')}</button><button class="soft wide" value="cancel">${t('continueDraft')}</button><button class="danger wide" value="discard">${t('clearDraft')}</button></form>`;
+  root.append(dialog);
+  dialog.onclose=()=>{
+    dialog.remove();
+    if(dialog.returnValue==='keep'){if(!persist())return;draftId='';dirty=false;}
+    else if(dialog.returnValue==='discard')finishDraft();
+    else return;
+    root.querySelector('.navigation-back').click();
+  };
+  dialog.showModal();return false;
 }
 let fromWallet=false;
 function afterCreate(){
@@ -372,23 +454,30 @@ function afterCreate(){
 }
 function addLive(wallet=false){
   fromWallet=wallet;
-  current='';
-  navigate('form');
-  if(!newDraft)return;
-  const draft=newDraft;
-  newDraft=null;
-  draftArtists=draft.artists;
-  parsedDraftArtists=draft.parsed;
-  draft.main.querySelector('.draft-banner')?.remove();
-  root.querySelector('main').replaceWith(draft.main);
-  draft.main.querySelector('h1').insertAdjacentHTML('afterend',`<div class="draft-banner notice" role="status">${esc(t('draftRestored'))} ${button(t('clearDraft'),'clear-draft','soft')}</div>`);
-  dirty=true;
-  window.scrollTo(0,draft.scroll);
-  focusHeading();
+  current='';draftId='';navigate('form');
 }
 let renderedRoute='';
 
-const organizer=()=>organizerPages({t,lang,empty,dateLabel,dateShort,statusBadge,primaryStatus,showButton,savedArtistNames,oshiName,walletMode,ticketSearch});
+const hiddenKey='oshi-hidden-artists-v1';
+function hiddenArtists(){
+  try{return new Set(JSON.parse(localStorage.getItem(hiddenKey)||'[]'));}catch{return new Set();}
+}
+function manageArtists(){
+  const hidden=hiddenArtists();
+  const names=savedArtistNames().sort((a,b)=>a.localeCompare(b,lang));
+  const group=removed=>{
+    const rows=names.filter(n=>hidden.has(n)===removed);
+    if(!rows.length)return '';
+    return '<section class="entry-prefs"><h2>'+t(removed?'removedArtists':'oshiTab')+'</h2>'+rows.map(n=>`<label><input type="checkbox" value="${esc(n)}"><span>${esc(n)}</span></label>`).join('')+
+      button(t(removed?'restoreArtists':'removeArtists'),removed?'artist-restore':'artist-hide',removed?'soft':'danger','disabled')+'</section>';
+  };
+  return heading(t('manageArtists'),t('artistVisibility'))+'<div id="artist-manager">'+group(false)+group(true)+'</div>';
+}
+root.addEventListener('change',e=>{
+  const section=e.target.closest?.('#artist-manager section');
+  if(section)section.querySelector('button').disabled=!section.querySelector('input:checked');
+});
+const organizer=()=>organizerPages({t,lang,empty,dateLabel,dateShort,statusBadge,primaryStatus,showButton,savedArtistNames,hidden:hiddenArtists(),oshiName,walletMode,ticketSearch});
 const loadImages=imageLoader(error=>report(root,storageMessage(error,t)));
 const schedule=createScheduler(refreshDue);
 function refreshDue(){
@@ -399,11 +488,12 @@ function refreshDue(){
   } else if(!view||view==='detail') render();
 }
 function render(preserveFocus=true,transition='') {
+  if(!document.querySelector('.oshi-dialog')) theme.setBase(memories.oshiColors?.['']);
   const focused=preserveFocus?captureFocus(root,document.activeElement):null;
   const now=Date.now(), l=activeLive();
   const {wallet,walletAdd,oshiList,oshiDetail,memoArtistPicker}=organizer();
   const screens={today:()=>home({t,link,dots,dateShort,dateLabel,roundName,empty,listCards,expanded},now),
-    calendar:()=>calendar({month,filter,mode,selected,dateLabel,dateShort,t,roundName,card,recordCard,liveSwitch,artistFilter,empty}),list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section><h2>'+t('allMemos')+'</h2><div class="actions">'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t)+'</section>':''),wallet,oshi:oshiList,'oshi-detail':oshiDetail,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t),'memo-artist':memoArtistPicker,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,jstDate(),memoSeed,memoItems(memories)),'memo-detail':()=>memoDetail(memoItems(memories).find(m=>m.id===memoId),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true,{t,imageIndex,liveSummary}),timetable:()=>timetableView(l,{t,imageIndex,empty}),image:()=>viewer(l,false,{t,imageIndex,liveSummary})};
+    calendar:()=>calendar({month,filter,mode,selected,dateLabel,dateShort,t,roundName,card,recordCard,liveSwitch,artistFilter,empty}),list:myList,memories:()=>memory.render()+(!memory.hasBack()?'<section class="memory-memos"><div class="mem-day-head"><h2>'+t('allMemos')+'</h2>'+button(t('newMemo'),'memory-memo','primary')+'</div>'+memoTimeline(memories,t,memory.matchesArtist)+'</section>':''),wallet,oshi:oshiList,'oshi-manage':manageArtists,'oshi-detail':oshiDetail,'wallet-add':walletAdd,'access-edit':()=>ticketEditor(l,t,lives.flatMap(x=>ticketAccess(x).platforms)),'profile-form':()=>profileEditor(oshiName,memories,t),'memo-artist':()=>memoArtistPicker()+`<form id="new-memo-artist" class="inline"><input name="name" required aria-label="${t('artists')}" placeholder="${t('artistHint')}"><button class="primary" type="submit">${t('addArtist')}</button></form>`,'memo-form':()=>memoEditor(memoItems(memories).find(m=>m.id===memoId),oshiName,lives,t,memoDateSeed||jstDate(),memoSeed,memoItems(memories),memories),'memo-detail':()=>memoDetail(withPhotos(memories,memoItems(memories).find(m=>m.id===memoId)),t,lives),'memory-live':memory.render,settings,form:()=>form(l),detail:()=>detail(l),round:()=>roundForm(l),ticket:()=>viewer(l,true,{t,imageIndex,liveSummary}),timetable:()=>timetableView(l,{t,imageIndex,empty}),image:()=>viewer(l,false,{t,imageIndex,liveSummary})};
   const memoryPage=(!view&&page==='memories')||view==='memory-live';
   const nestedMemory=memoryPage&&memory.hasBack();
   const route=memoryPage?JSON.stringify([page,view,view==='memory-live'?current:'',memory.navigationKey()]):JSON.stringify([page,view,view?current:'',view==='round'?currentRound:'',view.startsWith('oshi')||view==='profile-form'?oshiName:'',view.startsWith('memo')?memoId||oshiName:'']);
@@ -417,7 +507,12 @@ function render(preserveFocus=true,transition='') {
   <main>${!view&&page==='today'?guide.home():''}${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
   ${view||nestedMemory?'':`<footer>${['today','calendar','list'].includes(page)?`<div class="add-row">${button('＋ '+t('add'),'add','primary')}</div>`:''}${primaryNavigation([{key:'today',text:t('homeTab'),icon:'today'},{key:liveTab,text:t('liveTab'),icon:'live'},{key:'wallet',text:t('walletTab'),icon:'wallet'},{key:'oshi',text:t('oshiTab'),icon:'oshi'},{key:'memories',text:t('memoryTab'),icon:'memories'}],page,t('mainNav'))}</footer>`}</div>`;
   const editor=root.querySelector('#live-form');
-  if(editor) shadeFields(editor,l?.rounds.slice(1));
+  if(editor){
+    applyFields(root.querySelector('main'),t);
+    root.querySelector('.header-end').insertAdjacentHTML('beforeend',button(t('quickSave'),'quick-save','text quick-save'));
+    shadeFields(editor,l?.rounds.slice(1));
+  }
+  if(view==='memo-detail')updateCover();
   loadImages(root);
   schedule((view&&view!=='detail')||memoryPage?[]:lives,now);
   memory.drawRecap();
@@ -452,6 +547,54 @@ function addArtist() {
   document.querySelector('#chips').innerHTML=chips();
   input.focus();
 }
+function leaveMemo(target){
+  if(target==='memory-live')oshiName=memoOriginArtist;
+  navigate(target,true);
+}
+function currentEntry(){
+  const m=memoItems(memories).find(item=>item.id===memoId);
+  const deck=root.querySelector('main .photo-deck');
+  return m&&deck?galleryEntries(memories,m)[Number(deck.dataset.index)]:null;
+}
+function updateCover(){
+  const control=root.querySelector('[data-act=memo-cover]');
+  if(!control)return;
+  const active=!!currentEntry()?.photo?.cover;
+  control.textContent=(active?'★ ':'☆ ')+t(active?'coverChosen':'cover');
+  control.setAttribute('aria-pressed',String(active));
+}
+root.addEventListener('gallerychange',updateCover);
+function refreshMemoList(){
+  const list=root.querySelector('#memo-results');
+  if(!list) return;
+  list.innerHTML=memoResults(memoItems(memories).filter(m=>m.artist===oshiName),memoFilter(oshiName),lives,t);
+  loadImages(root);
+}
+root.addEventListener('input',event=>{
+  const input=event.target;
+  if(input.id==='memo-search'){memoFilter(oshiName).query=input.value;refreshMemoList();}
+  if(input.id==='memo-group-search'){
+    const q=input.value.normalize('NFKC').trim().toLowerCase();
+    for(const option of root.querySelectorAll('#memo-sheet label'))
+      option.hidden=!option.querySelector('input').value.normalize('NFKC').toLowerCase().includes(q);
+  }
+});
+root.addEventListener('change',event=>{
+  const input=event.target;
+  if(input.form?.id==='memo-form'){
+    const links=input.form.querySelector('#photo-links');
+    if(input.name==='liveId'||(input.name==='memoDate'&&!links.dataset.live)){
+      const fields=input.form.elements;
+      if(links.querySelector('[name=usePhotos]:checked')&&links.querySelector('[name=photoIds]:checked')&&!confirm(t('moveLive'))){
+        input.value=input.name==='liveId'?links.dataset.live:links.dataset.date;return;
+      }
+      links.dataset.live=fields.liveId.value;links.dataset.date=fields.memoDate.value;
+      links.innerHTML=photoPicker(memories,t,links.dataset.live,[],links.dataset.date);loadImages(root);
+    }
+    if(input.name==='usePhotos')links.querySelector('.memo-photo-grid').hidden=!input.checked;
+  }
+  if(event.target.id==='memo-kind'){memoFilter(oshiName).kind=event.target.value;refreshMemoList();}
+});
 root.addEventListener('click',event=>{
   const b=event.target.closest('[data-act]');
   if (!b||busy) return;
@@ -476,40 +619,85 @@ root.addEventListener('click',event=>{
     case 'wallet-add': navigate('wallet-add');break;
     case 'access-edit': accessReturn=view;current=id;navigate('access-edit');break;
     case 'platform-tag': {const el=root.querySelector('[name=platformTags]');el.value=[...new Set([...parseTags(el.value),value])].join(', ');el.focus();break;}
+    case 'oshi-manage': navigate('oshi-manage');break;
+    case 'artist-hide': case 'artist-restore': {
+      const selected=[...b.closest('section').querySelectorAll('input:checked')].map(el=>el.value);
+      const hide=act==='artist-hide';
+      if(!selected.length||(hide&&!confirm(t('removeArtists')+'?\n'+selected.join('、')+'\n'+t('artistVisibility'))))break;
+      const hidden=hiddenArtists();
+      for(const n of selected)if(hide)hidden.add(n);else hidden.delete(n);
+      try{localStorage.setItem(hiddenKey,JSON.stringify([...hidden]));navigate('',true);}
+      catch{report(root,t('error'));}
+      break;
+    }
     case 'oshi-open': oshiName=value;navigate('oshi-detail');break;
     case 'oshi-memory': memory.startForArtist(oshiName);navigate('memory-live');break;
     case 'oshi-anniversary': memory.startForArtist(oshiName,id);navigate('memory-live');break;
     case 'profile-new': oshiName='';navigate('profile-form');break;
     case 'profile-edit': navigate('profile-form');break;
-    case 'memo-new': memoId='';memoReturn='oshi-detail';memoFormBack='oshi-detail';memoSeed='';navigate('memo-form');break;
-    case 'live-memo': case 'memory-memo': {
-      memoId='';memoReturn=view;memoArtistReturn=view;memoFormBack=view;memoSeed=act==='live-memo'?current:'';
-      const names=act==='live-memo'?activeLive()?.artists||[]:[];
+    case 'memo-new': memoDateSeed='';memoId='';memoReturn='oshi-detail';memoFormBack='oshi-detail';memoSeed='';navigate('memo-form');break;
+    case 'day-memo': case 'live-memo': case 'memory-memo': {
+      memoOriginArtist=oshiName;memoDateSeed=act==='day-memo'?date:'';
+      memoId='';memoReturn=view;memoArtistReturn=view;memoFormBack=view;memoSeed=act==='live-memo'?current:act==='day-memo'?value:'';
+      const picked=act!=='live-memo'&&memory.selectedArtist();
+      const names=picked?[picked]:lives.find(l=>l.id===memoSeed)?.artists||[];
       if(names.length===1){oshiName=names[0];navigate('memo-form');}else navigate('memo-artist');
       break;
     }
     case 'memo-artist': oshiName=value;memoFormBack='memo-artist';navigate('memo-form');break;
-    case 'memo-open': memoReturn=view;memoId=value;oshiName=memoItems(memories).find(m=>m.id===value)?.artist||oshiName;navigate('memo-detail');break;
-    case 'memo-preview': {
-      const image=b.querySelector('img');
-      if(!image?.src) break;
-      const dialog=document.createElement('dialog');
-      dialog.className='memo-lightbox';
-      dialog.setAttribute('aria-label',b.getAttribute('aria-label'));
-      const close=document.createElement('button');
-      close.textContent=t('back');
-      close.onclick=()=>dialog.close();
-      dialog.append(close,image.cloneNode());
-      dialog.onclose=()=>dialog.remove();
-      root.append(dialog);
-      dialog.showModal();
+    case 'memo-open': memoOriginArtist=oshiName;memoDateSeed=memoSeed='';memoReturn=view;memoId=value;oshiName=memoItems(memories).find(m=>m.id===value)?.artist||oshiName;navigate('memo-detail');break;
+    case 'memo-pin': run(async()=>{
+      await saveOrganizer({...memories,memos:memoItems(memories).map(m=>m.id===value?{...m,pinned:!m.pinned}:m)});
+      render();
+    });break;
+    case 'memo-find': {
+      const state=memoFilter(oshiName),input=root.querySelector('#memo-search');
+      state.expanded=!state.expanded;
+      input.hidden=!state.expanded;b.setAttribute('aria-expanded',String(state.expanded));
+      if(state.expanded) input.focus();
+      else {state.query=input.value='';refreshMemoList();}
       break;
     }
+    case 'memo-groups': {
+      const sheet=root.querySelector('#memo-sheet');
+      sheet.querySelector('input[type=search]').value='';
+      for(const box of sheet.querySelectorAll('[type=checkbox]')){
+        box.checked=memoFilter(oshiName).groups.includes(box.value);box.parentElement.hidden=false;
+      }
+      sheet.showModal();break;
+    }
+    case 'memo-cancel': root.querySelector('#memo-sheet').close();break;
+    case 'memo-clear':
+      for(const box of root.querySelectorAll('#memo-sheet [type=checkbox]')) box.checked=false;
+      break;
+    case 'memo-apply':
+      memoFilter(oshiName).groups=[...root.querySelectorAll('#memo-sheet input:checked')].map(box=>box.value);
+      root.querySelector('#memo-sheet').close();render();break;
+    case 'memo-cover': run(async()=>{
+      const entry=currentEntry();
+      if(!entry||entry.photo?.cover)return;
+      const {next,cover}=addToCalendar(memories,[entry],true);
+      await saveOrganizer(next);
+      memory.useCover(cover);
+      const memo=memoItems(memories).find(m=>m.id===value);
+      const index=galleryEntries(memories,memo).findIndex(e=>e.photo?.id===cover);
+      const y=window.scrollY;
+      render(false);
+      root.querySelector('main [data-pick="'+index+'"]')?.click();
+      window.scrollTo(0,y);
+    });break;
     case 'memo-edit': memoId=value;navigate('memo-form');break;
     case 'memo-toggle': run(async()=>{await saveOrganizer({...memories,memos:memoItems(memories).map(m=>m.id===value?{...m,done:!m.done}:m)});render();});break;
-    case 'memo-delete': if(confirm(t('memoDeleteConfirm')))run(async()=>{await saveOrganizer({...memories,memos:memoItems(memories).filter(m=>m.id!==value)});memoId='';navigate(memoReturn,true);});break;
+    case 'memo-delete': {
+      const m=memoItems(memories).find(m=>m.id===value);
+      if(m)askDelete(root,memories,m,t,both=>run(async()=>{
+        await saveOrganizer(deleteMemo(memories,m,both));memoId='';leaveMemo(memoReturn);
+      }));
+      break;
+    }
     case 'oshi':
       editColors({names:savedArtistNames(),colors:memories.oshiColors,t,esc,
+        preview:(...args)=>theme.setBase(args.length?args[0]:memories.oshiColors?.['']),
         save:async oshiColors=>{
           const next={...memories,oshiColors};
           await saveMemories(next);
@@ -523,7 +711,23 @@ root.addEventListener('click',event=>{
     case 'settings': navigate('settings'); break;
     case 'guide-open': case 'guide-close': case 'guide-next': case 'guide-prev': guide.action(act,root);break;
     case 'add': guide.finish();addLive(); break;
-    case 'clear-draft': if(confirm(t('discardChanges')))navigate('form');break;
+    case 'toggle-copy': {
+      const body=root.querySelector('#copy-body');body.hidden=!body.hidden;
+      b.setAttribute('aria-expanded',String(!body.hidden));break;
+    }
+    case 'quick-save': (root.querySelector('#announcement-form')||root.querySelector('#live-form')).requestSubmit();break;
+    case 'toggle-more': b.setAttribute('aria-expanded',String(b.parentElement.classList.toggle('expanded')));break;
+    case 'show-field': {
+      reveal(root,b.dataset.showField);
+      const field=[...root.querySelectorAll('[data-concealed]')].find(el=>el.dataset.concealed===b.dataset.showField);
+      const details=field?.closest('details');if(details)details.open=true;
+      field?.querySelector('input,textarea,select')?.focus();break;
+    }
+    case 'reset-fields': savePrefs(b,true);break;
+    case 'resume-draft': resumeDraft(id);break;
+    case 'delete-draft': if(confirm(t('discardChanges'))){
+      removeDraft(id);const card=b.closest('.draft-banner');card.outerHTML=draftList(t,draftId);
+    }break;
     case 'edit': navigate('form'); break;
     case 'edit-round': currentRound=round; navigate('round'); break;
     case 'add-round': currentRound=''; navigate('round'); break;
@@ -552,9 +756,9 @@ root.addEventListener('click',event=>{
       if(view==='form'&&!current&&fromWallet) navigate('wallet-add',true);
       else if (view==='access-edit') navigate(accessReturn,true);
       else if(view==='profile-form') navigate(oshiName?'oshi-detail':'',true);
-      else if(view==='memo-form') navigate(memoId?'memo-detail':memoFormBack,true);
-      else if(view==='memo-detail') navigate(memoReturn,true);
-      else if(view==='memo-artist') navigate(memoArtistReturn,true);
+      else if(view==='memo-form') leaveMemo(memoId?'memo-detail':memoFormBack);
+      else if(view==='memo-detail') leaveMemo(memoReturn);
+      else if(view==='memo-artist') leaveMemo(memoArtistReturn);
       else if (view==='ticket') navigate(backView,true);
       else if (view==='timetable') navigate(timetableBack,true);
       else if(view==='memory-live'&&page==='oshi')navigate('oshi-detail',true);
@@ -616,7 +820,7 @@ root.addEventListener('click',event=>{
   }
 });
 let ticketTouch=null;
-root.addEventListener('touchstart',e=>{ticketTouch=view==='ticket'&&e.target.closest('.ticket-preview')?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
+root.addEventListener('touchstart',e=>{ticketTouch=view==='ticket'&&e.target.closest?.('.ticket-preview')?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
 root.addEventListener('touchend',e=>{
   if(!ticketTouch||view!=='ticket')return;
   const dx=e.changedTouches[0].clientX-ticketTouch.x,dy=e.changedTouches[0].clientY-ticketTouch.y;ticketTouch=null;
@@ -637,7 +841,7 @@ root.addEventListener('input',e=>{
     dirtySource(root.querySelector('main'),t);
   }
   if(e.target.form?.id==='announcement-form' && e.target.id!=='only-missing') {
-    const row=e.target.closest('.announcement-result');
+    const row=e.target.closest?.('.announcement-result');
     shadeFields(row);
     if(e.target.name)e.target.dataset.manual='1';
     for(const el of row.elements) el.setCustomValidity?.('');
@@ -659,13 +863,19 @@ root.addEventListener('input',e=>{
 function validPair(form,data,start,end,message='orderError') {
   if(!start||!data[end]||instant(start)<=instant(data[end])) return true;
   const el=form.elements[end];
-  const details=el.closest('details');
+  reveal(root,el.name);const details=el.closest('details');
   if(details) details.open=true;
   el.setCustomValidity(t(message)); el.reportValidity(); return false;
 }
-root.addEventListener('invalid',e=>{if(e.target.form?.id==='live-form') {const d=e.target.closest('details');if(d)d.open=true;}},true);
+root.addEventListener('invalid',e=>{if(e.target.form?.id==='live-form') {reveal(root,e.target.name);const d=e.target.closest?.('details');if(d)d.open=true;}},true);
 root.addEventListener('submit',e=>{
   const form=e.target, addingLive=form.id==='live-form';
+  if(form.id==='new-memo-artist'){
+    e.preventDefault();
+    const name=form.elements.namedItem('name').value.trim();
+    if(name){oshiName=name;memoFormBack='memo-artist';navigate('memo-form');}
+    return;
+  }
   if(form.id==='calendar-prefs'){
     e.preventDefault();
     const calendarColors={...Object.fromEntries(new FormData(form)),follow:form.elements.follow.checked};
@@ -687,8 +897,8 @@ root.addEventListener('submit',e=>{
     } else {
       if(!checkLink(['memoLink']))return;
       run(async()=>{const old=memoItems(memories).find(m=>m.id===memoId),remove=f.getAll('removeImage').map(Number),uploaded=await images('memoImages');
-        const m={id:old?.id||crypto.randomUUID(),artist:oshiName,title:get('memoTitle'),date:get('memoDate'),category:get('category'),customCategory:get('customCategory'),body:get('memoBody'),tags:parseTags(get('memoTags')),url:get('memoLink'),liveId:get('liveId'),images:[...(old?.images||[]).filter((_,i)=>!remove.includes(i)),...uploaded.map(i=>i.src)],pinned:f.has('pinned'),done:old?.done||false};
-        await saveOrganizer({...memories,memos:[...memoItems(memories).filter(item=>item.id!==m.id),m]});memoId=m.id;navigate('memo-detail');});
+        const m={photoSlots:old?.photoSlots,id:old?.id||crypto.randomUUID(),artist:oshiName,title:get('memoTitle'),date:get('memoDate'),category:get('category'),customCategory:get('customCategory'),body:get('memoBody'),tags:parseTags(get('memoTags')),url:get('memoLink'),liveId:get('liveId'),photoIds:selectPhotos(memories,get('liveId'),f.has('usePhotos')?f.getAll('photoIds'):[],get('memoDate')),images:[...(old?.images||[]).filter((_,i)=>!remove.includes(i)),...uploaded.map(i=>i.src)],pinned:f.has('pinned'),done:old?.done||false};
+        await saveOrganizer({...memories,memos:[...memoItems(memories).filter(item=>item.id!==m.id),m]});memoId=m.id;navigate('memo-detail',!!old);});
     }
     return;
   }
@@ -714,7 +924,7 @@ root.addEventListener('submit',e=>{
   if(!validatePastedRounds(form)) return;
   if(!data.name) { const input=form.elements.name; input.setCustomValidity(t('name')); input.reportValidity(); return; }
   if(data.doors&&data.time&&data.doors>data.time) {
-    const el=form.elements.doors; el.closest('details').open=true;
+    const el=form.elements.doors; reveal(root,'doors');
     el.setCustomValidity(t('doorsBeforeShow')); el.reportValidity(); return;
   }
   if((data.date&&!validPair(form,data,data.date+'T'+(data.time||'00:00'),'end','endError'))||
@@ -729,13 +939,14 @@ root.addEventListener('submit',e=>{
       ...Object.fromEntries(fields.map(k=>[k,data[k]??''])),
       id:existing?.id||crypto.randomUUID(),artists,appearances,rounds:[r,...(existing?.rounds.slice(1)||[]),
         ...readPastedRounds(form).map(x=>({...roundTemplate(),...x,saleUrl:r.saleUrl}))]};
-    if(existing) await update(existing.id,l); else await commit([...lives,l]);
+    if(existing) await update(existing.id,l); else {await commit([...lives,l]);finishDraft();}
     current=l.id; if(existing)navigate('detail'); else afterCreate();
   });
 });
 root.addEventListener('change',e=>{
   markDirty();
   const el=e.target;
+  if(el.dataset?.pref){try{savePrefs(el);}catch{report(root,t('draftError'));}return;}
   if(el.id==='only-missing')filterRows(el.form);
   if(el.id==='copy-source'){root.querySelector('[data-act="copy-live"]').disabled=!el.value;root.querySelector('#copy-result').textContent='';}
   if(el.id==='artist-filter'){filter[page]=el.value;render();root.querySelector('#artist-filter')?.focus({preventScroll:true});}
@@ -757,7 +968,7 @@ root.addEventListener('change',e=>{
       const next=await importBackup(await el.files[0].text());
       if((lives.length||memories.photos.length||memories.anniversaries.length||Object.keys(memories.oshiColors||{}).length||memoItems(memories).length||profiles(memories).length)&&!confirm(t('replace'))) return;
       const nextMemories=next.includesMemories?{oshiColors:memories.oshiColors,...next.memories}:memories;
-      await replaceAll(next.lives,nextMemories); newDraft=null; guide.finish(); filter={calendar:'',list:''}; notice=t('imported'); render();
+      await replaceAll(next.lives,nextMemories); draftId=''; guide.finish(); filter={calendar:'',list:''}; notice=t('imported'); render();
     } finally { el.value=''; }
   });
 });
