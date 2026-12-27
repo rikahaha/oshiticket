@@ -507,7 +507,7 @@ function render(preserveFocus=true,transition='') {
   const changed=route!==renderedRoute,hadRoute=!!renderedRoute;
   if(changed) scrollMemory.remember(renderedRoute,window.scrollY);
   renderedRoute=route;
-  const navMode=(memoryPage&&memory.isFocusedPreview())||view==='ticket'?'focus':view||nestedMemory?'detail':'root';
+  const navMode=view==='ticket'?'focus':view||nestedMemory?'detail':'root';
   document.documentElement.lang=lang;
   root.innerHTML=`<div class="shell ${['ticket','image','timetable'].includes(view)?'viewer':''}">
   ${navigationHeader({mode:navMode,backLabel:t('back'),backTarget:nestedMemory?'memory':'app',settingsLabel:t('settings'),showSettings:!view&&(!memoryPage||memory.canOpenSettings())})}

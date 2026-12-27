@@ -55,7 +55,6 @@ const labels = {
   metTitle:['与{artist}相遇','{artist}と出会って','Since I met {artist}'], genericMetTitle:['第一次相遇','初めて出会った日','The day we met'],
   cardMode:['卡片计数','カードのカウント','Card count'], elapsed:['相遇至今','出会ってから','Days together'], countdown:['周年倒计时','記念日まで','Anniversary countdown'],
   countdownEnded:['纪念日已过','記念日を過ぎました','Anniversary has passed'],
-  screenshotCard:['截图模式','スクリーンショット表示','Screenshot mode'],
   chooseDayCover:['选封面','表紙を選ぶ','Choose day cover'], doneCover:['完成','完了','Done'],
   recapDay:['调整这一天','この日を調整','Edit this day'], hideDay:['隐藏当天','この日を非表示','Hide this day'],
   showDay:['恢复当天','この日を表示','Restore this day'],

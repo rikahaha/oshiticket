@@ -140,8 +140,6 @@ fieldset legend{padding:0 6px;color:var(--purple);font-weight:650;overflow-wrap:
 .anniversary-count {font-size:clamp(2rem,8vw,3.25rem);font-weight:750;color:var(--purple);line-height:1.15;margin-block:12px}
 #anniversary-count {display:block;font-weight:650;color:var(--purple)}
 #anniversary-card-image {width:100%;height:auto;border-radius:var(--radius-card);margin-block:8px 12px}
-.memory-screenshot #anniversary-card-image {max-height:calc(100dvh - var(--navigation-height) - env(safe-area-inset-top,0px) - 36px);object-fit:contain}
-.shell:has(.memory-screenshot) > footer {display:none}
 
 
 /* Existing components share these aliases in both appearance modes. */
