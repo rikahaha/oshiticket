@@ -7,6 +7,13 @@ export function countLabel(days,t,lang){
   return t(key).replace('{n}',new Intl.NumberFormat(lang).format(Math.abs(days)));
 }
 
+export function anniversaryCount(a,today,mode=a.share?.mode){
+  const next=nextAnniversary(a,today);
+  const countdown=mode==='countdown'&&!!next&&a.date<today;
+  const target=countdown?next:a.date;
+  return {countdown,target,days:calendarDayDifference(target,today)};
+}
+
 export function orderedDates(items,today){
   const due=new Set(dueAnniversaries(items,today));
   const rank=a=>a.homePinned?0:nextAnniversary(a,today)===today?1:due.has(a)?2:3;
@@ -19,7 +26,7 @@ export function orderedDates(items,today){
 export function homeAnniversary(items,date,t){
   const [a]=orderedDates(items,date);
   if(!a)return '';
-  const count=countLabel(calendarDayDifference(a.date,date),t,document.documentElement.lang);
+  const count=countLabel(anniversaryCount(a,date).days,t,document.documentElement.lang);
   return `<button type="button" class="card anniversary-home" data-act="anniversary-today">
     <span><small>${t('anniversaries')}</small><strong>${esc(a.name)}</strong></span>
     <b>${count}</b><span aria-hidden="true">›</span></button>`;

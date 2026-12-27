@@ -108,8 +108,7 @@
 .anniversary-home b{font-size:1.2rem;font-variant-numeric:tabular-nums;max-width:50%}
 .anniversary-toggle{display:block;width:100%;padding:0;border:0}
 .anniversary-toggle small{margin-block-end:.75rem}
-.memory-panel:not(.memory-screenshot) #anniversary-card-image{display:block;max-inline-size:min(100%,46dvh);margin-inline:auto}
+.memory-panel #anniversary-card-image{display:block;max-inline-size:min(100%,46dvh);margin-inline:auto}
 .memory-panel #anniversary-card-image[hidden]{display:none}
-.anniversary-export button{flex:1 1 8rem}
 .anniversary-design{margin-block:1rem;border-block:1px solid var(--line);padding-block:.5rem}
 .anniversary-design summary{padding-block:.6rem;color:var(--purple);font-weight:650;cursor:pointer}
