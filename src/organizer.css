@@ -64,6 +64,7 @@ h2{font-size:1.1rem;letter-spacing:-.026em;margin-bottom:12px}
 .profile-hero>div{min-width:0}
 .profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--soft-surface);border-radius:var(--radius-card);padding:14px;gap:8px;margin:18px 0}
 .profile-stats>div{text-align:center}
+.profile-stats>button{background:transparent;color:inherit;font:inherit;padding:0;min-width:0;text-align:center}
 .profile-stats strong{font-size:1.5rem;color:var(--purple);display:block}
 .memo-thumb{width:65px;height:70px;object-fit:cover;border-radius:12px;flex:none}
 .memo-copy strong{margin:4px 0}
@@ -145,7 +146,7 @@ main .missing-values .missing-field,main input.missing-field{background:var(--mi
 .event-key span{display:inline-flex;gap:6px;align-items:center}
 
 /* A single strip. Source dimensions never determine the row height. */
-:is(.memo-gallery,.memo-images,.mem-thumbs,.oshi-gallery) {
+:is(.memo-gallery,.memo-images,.mem-thumbs) {
   display:grid;
   grid-auto-flow:column;
   grid-auto-columns:max(2.75rem,20%);
@@ -159,7 +160,7 @@ main .missing-values .missing-field,main input.missing-field{background:var(--mi
   text-align:start;
 }
 :is(.memo-gallery,.mem-thumbs) > button,
-:is(.memo-images,.oshi-gallery) > img,
+.memo-images > img,
 .memo-images > label > img {
   position:relative;
   display:block;
