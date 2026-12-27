@@ -249,3 +249,19 @@ html:has(.gallery-viewer[open]) {overflow:hidden}
 .draft-banner small,#entry-status{color:var(--muted);font-size:.85em}
 #entry-status{display:block;min-height:1.4em}
 #artist-manager label{overflow-wrap:anywhere;border-bottom:1px solid var(--line)}#artist-manager input{flex:none}#artist-manager button{margin-top:1em}
+.memo-photo-grid:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(6rem,100%),1fr));gap:.6rem}
+.memo-photo-grid label{position:relative;cursor:pointer;display:block;margin:0}
+.memo-photo-grid img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--radius-card)}
+.memo-photo-grid label:has(:checked) img{outline:3px solid var(--purple);outline-offset:-3px}
+.memo-photo-grid input[type=checkbox]{position:absolute;top:.5em;right:.5em;width:1.35rem;height:1.35rem;min-height:0;margin:0;accent-color:var(--action)}
+.day-memos,#delete-memo form{display:grid;gap:.5rem;padding-block:1rem;overflow-wrap:anywhere}
+.day-memos{border-top:1px solid var(--line)}
+.day-memos h3{margin:0}
+.day-memos .text{text-align:start;color:var(--purple)}
+#delete-memo p{white-space:pre-line}
+.day-show{background:var(--lavender);color:var(--purple);border-radius:var(--radius-card);padding:1em}
+.day-show h3{margin:0 0 .3em}
+.day-memos .actions>*{flex:1 1 8em}
+.day-memos>*{min-width:0}
+.memory-grid .show-dot,.memory-grid .memo-dot{position:absolute;bottom:.3em;width:.46em;height:.46em;left:.3em;border-radius:50%;background:var(--purple)}
+.memory-grid .memo-dot{left:auto;right:.3em;outline:1px solid var(--paper);border-radius:1px}

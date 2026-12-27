@@ -1,4 +1,5 @@
 import {gallery} from './gallery.js';
+import {photoPicker} from './memo-photos.js';
 import {imageSource} from './image-view.js';
 import {esc,button,inputField,selectField,emptyState,meta} from './ui.js?v=organizer1';
 import {platformSuggestions,ticketAccess,webUrl,profiles,memoItems,memoCategories,sortMemos} from './organizer.js?v=organizer1';
@@ -60,14 +61,15 @@ export function memoTimeline(data,t,filter=()=>true) {
  const items=sortMemos(memoItems(data).filter(filter));
  return items.length?items.map(m=>memoCard(m,t,{showArtist:true})).join(''):emptyState(t('noMemos'));
 }
-export function memoEditor(m,artist,lives,t,today,liveId='',allMemos=[]) {
+export function memoEditor(m,artist,lives,t,today,liveId='',allMemos=[],data={photos:[]}) {
  return title(t(m?'editMemo':'newMemo'))+meta(artist)+`<form id="memo-form">
  ${field(t,'memoTitle',m?.title||'',{required:true})}${field(t,'memoDate',m?.date||today,{type:'date',required:true})}
  ${selectField({name:'category',label:t('memoCategory'),keys:memoCategories,value:m?.category||'conversation',localize:t})}
  ${field(t,'customCategory',m?.customCategory||'',{attrs:'list="memo-categories"'})}<datalist id="memo-categories">${[...new Set(allMemos.filter(item=>item.artist===artist).map(m=>(m.customCategory||'').trim()).filter(Boolean))].map(cat=>`<option value="${esc(cat)}"></option>`).join('')}</datalist>
  ${field(t,'memoBody',m?.body||'',{multiline:true,attrs:'rows="6"'})}
  ${field(t,'memoTags',m?.tags.join(', ')||'')}${field(t,'memoLink',m?.url||'',{type:'url'})}
- ${selectField({name:'liveId',label:t('relatedLive'),keys:['',...lives.map(l=>l.id)],value:m?.liveId||liveId,localize:id=>id?lives.find(l=>l.id===id)?.name||id:t('noRelatedLive')})}
+ ${selectField({name:'liveId',label:t('relatedLive'),keys:['',...lives.map(l=>l.id)],value:m?.liveId??liveId,localize:id=>id?lives.find(l=>l.id===id)?.name||id:t('noRelatedLive')})}
+ <div id="photo-links" data-date="${esc(m?.date||today)}" data-live="${esc(m?.liveId??liveId)}">${photoPicker(data,t,m?.liveId??liveId,m?.photoIds,m?.date||today)}</div>
  ${m?.images.length?`<div class="memo-images">${m.images.map((src,i)=>`<label>${photo(src)}<input type="checkbox" name="removeImage" value="${i}"> ${esc(t('remove'))}</label>`).join('')}</div>`:''}
  ${upload(t,'memoImages',true)}<label class="memory-check"><input type="checkbox" name="pinned" ${m?.pinned?'checked':''}> ${esc(t('pinMemo'))}</label>
  ${submit(t)}</form>`;
