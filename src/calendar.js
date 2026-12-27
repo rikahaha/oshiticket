@@ -1,4 +1,9 @@
-import { eventMark, dot, calendarLegend } from "./calendar-colors.js";
+import {
+  ticketMark,
+  dayIndicators,
+  dot,
+  calendarLegend,
+} from "./calendar-colors.js";
 import { lives, memories } from "./state.js";
 import { esc, weekRow } from "./ui.js?v=organizer1";
 import { button, heading } from "./controls.js";
@@ -43,13 +48,6 @@ export function calendar({
           .sort((a, b) => a.time.localeCompare(b.time));
   const showsByDay = new Map(),
     marks = new Map();
-  const marker = (entry) =>
-    eventMark(
-      entry,
-      memories.calendarColors,
-      memories.oshiColors,
-      filter.calendar,
-    );
   for (const event of [...shows, ...tickets]) {
     const { l, date, k } = event;
     if (!date) continue;
@@ -58,26 +56,28 @@ export function calendar({
         date,
         l.images.find((i) => i.kind === "photo"),
       );
-    if (!marks.has(date)) marks.set(date, new Map());
-    const group = marks.get(date),
-      m = marker(event);
-    if (!group.has(m.kind) || (group.get(m.kind).done && !m.done))
-      group.set(m.kind, m);
+    if (!marks.has(date)) marks.set(date, []);
+    marks.get(date).push(event);
   }
   const days = monthDays
     .map(({ date, number }) => {
-      const types = [...(marks.get(date)?.values() || [])].sort(
-        (a, b) => Number(!!a.done) - Number(!!b.done),
-      );
+      const entries = marks.get(date) || [];
       const label = [
         dateLabel(date, { dateStyle: "full" }),
-        ...types.map((m) => t(m.label)),
+        ...new Set(
+          entries.flatMap(({ l, k }) =>
+            k ? [t(k)] : [t("showDays"), ...l.artists],
+          ),
+        ),
       ].join(" · ");
-      const dots =
-        types.slice(0, 3).map(dot).join("") +
-        (types.length > 3 ? "<small>+" + (types.length - 3) + "</small>" : "");
+      const dots = dayIndicators(
+        entries,
+        memories.calendarColors,
+        memories.oshiColors,
+        filter.calendar,
+      );
       const cover = showsByDay.get(date);
-      return `<button type="button" data-act="day" class="${date === selected ? "selected " : ""}${types.length ? "marked" : ""}" data-date="${date}" aria-label="${esc(label)}" aria-pressed="${date === selected}">${cover ? `<img class="calendar-thumbnail" ${imageSource(cover.src)} alt="" loading="lazy">` : ""}<span class="calendar-day-number">${number}</span><span class="day-types" aria-hidden="true">${dots}</span></button>`;
+      return `<button type="button" data-act="day" class="${date === selected ? "selected " : ""}${entries.length ? "marked" : ""}" data-date="${date}" aria-label="${esc(label)}" aria-pressed="${date === selected}">${cover ? `<img class="calendar-thumbnail" ${imageSource(cover.src)} alt="" loading="lazy">` : ""}<span class="calendar-day-number">${number}</span><span class="day-types" aria-hidden="true">${dots}</span></button>`;
     })
     .join("");
   function group(type, entries) {
@@ -89,10 +89,12 @@ export function calendar({
         .map(({ l, k, time, round }) =>
           k
             ? recordCard(l, {
-                marker: dot(marker({ l, k, round })),
+                marker: dot(
+                  ticketMark({ l, k, round }, memories.calendarColors),
+                ),
                 metadata: [time, t(k), round ? roundName(round) : ""],
               })
-            : card(l, "calendar", dot(marker({ l }))),
+            : card(l, "calendar"),
         )
         .join("")
     );
