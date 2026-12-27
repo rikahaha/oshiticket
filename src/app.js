@@ -645,7 +645,13 @@ root.addEventListener('click',event=>{
       break;
     }
     case 'memo-artist': oshiName=value;memoFormBack='memo-artist';navigate('memo-form');break;
-    case 'memo-open': memoOriginArtist=oshiName;memoDateSeed=memoSeed='';memoReturn=view;memoId=value;oshiName=memoItems(memories).find(m=>m.id===value)?.artist||oshiName;navigate('memo-detail');break;
+    case 'memo-open': memoOriginArtist=oshiName;memoDateSeed=memoSeed='';memoReturn=view;memoId=value;oshiName=memoItems(memories).find(m=>m.id===value)?.artist||oshiName;navigate('memo-detail');
+      if(b.dataset.attachment!==undefined){
+        const item=memoItems(memories).find(m=>m.id===value);
+        const slot=galleryEntries(memories,item).findIndex(e=>e.index===Number(b.dataset.attachment));
+        root.querySelector('main [data-pick="'+slot+'"]')?.click();
+      }
+      break;
     case 'memo-pin': run(async()=>{
       await saveOrganizer({...memories,memos:memoItems(memories).map(m=>m.id===value?{...m,pinned:!m.pinned}:m)});
       render();
@@ -897,7 +903,7 @@ root.addEventListener('submit',e=>{
     } else {
       if(!checkLink(['memoLink']))return;
       run(async()=>{const old=memoItems(memories).find(m=>m.id===memoId),remove=f.getAll('removeImage').map(Number),uploaded=await images('memoImages');
-        const m={photoSlots:old?.photoSlots,id:old?.id||crypto.randomUUID(),artist:oshiName,title:get('memoTitle'),date:get('memoDate'),category:get('category'),customCategory:get('customCategory'),body:get('memoBody'),tags:parseTags(get('memoTags')),url:get('memoLink'),liveId:get('liveId'),photoIds:selectPhotos(memories,get('liveId'),f.has('usePhotos')?f.getAll('photoIds'):[],get('memoDate')),images:[...(old?.images||[]).filter((_,i)=>!remove.includes(i)),...uploaded.map(i=>i.src)],pinned:f.has('pinned'),done:old?.done||false};
+        const m={recapFlags:(old?.images||[]).map((_,i)=>old.recapFlags?.[i]===true).filter((_,i)=>!remove.includes(i)),photoSlots:old?.photoSlots,id:old?.id||crypto.randomUUID(),artist:oshiName,title:get('memoTitle'),date:get('memoDate'),category:get('category'),customCategory:get('customCategory'),body:get('memoBody'),tags:parseTags(get('memoTags')),url:get('memoLink'),liveId:get('liveId'),photoIds:selectPhotos(memories,get('liveId'),f.has('usePhotos')?f.getAll('photoIds'):[],get('memoDate')),images:[...(old?.images||[]).filter((_,i)=>!remove.includes(i)),...uploaded.map(i=>i.src)],pinned:f.has('pinned'),done:old?.done||false};
         await saveOrganizer({...memories,memos:[...memoItems(memories).filter(item=>item.id!==m.id),m]});memoId=m.id;navigate('memo-detail',!!old);});
     }
     return;

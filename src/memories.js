@@ -56,9 +56,12 @@ export function groupMemories(photos,month,artist='') {
   }));
 }
 export function summaryDays(groups, excluded, overrides) {
-  return groups.filter(g=>!excluded.has(g.date)).map(g=>({
-    date:g.date,photo:g.photos.find(p=>p.id===overrides.get(g.date))||g.cover
-  }));
+  return groups.filter(g=>!excluded.has(g.date)).map(g=>{
+    const available=g.photos.filter(p=>!p.recapExcluded);
+    const photo=available.find(p=>p.id===overrides.get(g.date))||
+      available.find(p=>p.id===g.cover.id)||available[0];
+    return {date:g.date,photo};
+  }).filter(item=>item.photo);
 }
 export function chooseCover(photos,id) {
   const photo=photos.find(p=>p.id===id);
