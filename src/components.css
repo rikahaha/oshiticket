@@ -66,7 +66,7 @@ main h1:focus-visible{outline:2px solid var(--focus-ring);outline-offset:4px;bor
 }
 
 /* Consistent feature blocks, toolbar hierarchy and progressive form layout. */
-.detail-toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-top:14px}
+.detail-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .detail-section,.settings-section{border:1px solid var(--line);border-radius:var(--radius-card);padding:12px;background:var(--paper)}
 .detail-section .actions:empty{display:none}
 .detail-section .actions>*{flex:1 1 auto;min-width:0}
@@ -87,5 +87,5 @@ main h1:focus-visible{outline:2px solid var(--focus-ring);outline-offset:4px;bor
 button[aria-pressed=true]:not(.record):not([data-color]):not([data-ink]):not([data-theme]){font-weight:650}
 .shell>footer{border-top:1px solid var(--line)}
 footer nav{border-top:0}
-@media(max-width:360px){.form-pair{grid-template-columns:1fr}.detail-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.form-pair{grid-template-columns:1fr}}
 

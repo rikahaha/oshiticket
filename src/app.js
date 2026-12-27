@@ -26,7 +26,7 @@ import {importBackup,dataURL,imageData} from './storage.js?v=storage4';
 import {locales,translator,resolveLocale} from './i18n.js?v=storage4';
 import {parseAnnouncements,validDate} from './announcement.js?v=artisttags1';
 import {statusTone} from './dashboard.js?v=ui2';
-import {esc,inputField,selectField,emptyState,meta,captureFocus,restoreFocus,navigationHeader,createScrollMemory,primaryNavigation} from './ui.js?v=organizer1';
+import {esc,inputField,selectField,emptyState,meta,captureFocus,restoreFocus,lineIcon,editIcon,navigationHeader,createScrollMemory,primaryNavigation} from './ui.js?v=organizer1';
 import {createThemeController,themeModes} from './theme.js?v=organizer1';
 const root = document.querySelector('#app');
 const theme=createThemeController({storage:localStorage,media:window.matchMedia?.('(prefers-color-scheme: dark)'),root:document.documentElement,meta:document.querySelector('meta[name=theme-color]')});
@@ -192,7 +192,7 @@ function displayRows(rows,forceBatch,restoring=false){
       form.querySelector('#appearances').innerHTML=appearanceFields(schedules(l));
     }
     form.querySelector('#pasted-rounds').innerHTML=pastedRoundFields(l.extraRounds);
-    for(const key of [...importKeys,'roundName','method']) {
+    for(const key of [...importKeys,'roundName','method',...(l.notes&&!form.elements.notes?.value?['notes']:[])]) {
       const el=form.elements[key];
       if(el && !el.dataset.manual) {el.value=l[key]||'';el.setCustomValidity('');}
     }
@@ -220,6 +220,7 @@ function displayRows(rows,forceBatch,restoring=false){
       <div class="preview-body">
       ${parsingHints(l)}
       ${importKeys.map(k=>field(k,l[k])).join('')}
+      ${l.notes?field('notes',l.notes):''}
       <label>${t('artistTagsEdit')}<textarea name="artistTags" rows="${Math.min(5,Math.max(2,parsedTags(l).length))}">${esc(parsedTags(l).join('\n'))}</textarea></label>
       <small>${t('tagScheduleHint')}</small>
       ${schedules(l).length?'<h3>'+t('artistSchedule')+'</h3>':''}
@@ -258,7 +259,7 @@ function saveAnnouncements(form) {
   if(!chosen.length) {updateSelection();return;}
   const additions=[];
   for(const row of chosen) {
-    const data=Object.fromEntries([...row.querySelectorAll('input:not([type="checkbox"]),textarea[name=price]')].map(el=>[el.name,el.value.trim()]));
+    const data=Object.fromEntries([...row.querySelectorAll('input:not([type="checkbox"]),textarea[name=price],textarea[name=notes]')].map(el=>[el.name,el.value.trim()]));
     const invalid=([...row.querySelectorAll('input')].find(el=>el.validity.badInput)?.name)||(!data.name?'name':data.date&&!validDate(data.date)?'date':
       data.doors&&data.time&&data.doors>data.time?'time':
       data.sale&&data.saleEnd&&data.sale>data.saleEnd?'saleEnd':
@@ -309,7 +310,7 @@ function form(l) {
 const chips = () => draftArtists.map((a,i)=>button(a+' ×','artist-remove','soft',`data-index="${i}" aria-label="${esc(t('remove')+' '+a)}"`)).join('');
 const statusSelect = (status,id='') => selectField({name:'status',label:t('status'),keys:statuses,value:status,localize:key=>t(key==='waiting'?'unconfirmed':key),attrs:id?'id="detail-status"':''});
 const statusBadge = status => `<span class="badge status-badge ${statusTone(status)}">${esc(t(status))}</span>`;
-const liveSummary = l => heading(l.name)+meta(dateShort(l.date),l.time?t('time')+' '+l.time:'',l.venue)+(l.doors?meta(t('doors')+' '+l.doors):'');
+const liveSummary = (l,editable=false) => (editable?`<div class="live-title">${heading(l.name)}${editIcon('edit',t('edit'))}</div>`:heading(l.name))+meta(dateShort(l.date),l.time?t('time')+' '+l.time:'',l.venue)+(l.doors?meta(t('doors')+' '+l.doors):'');
 const milestoneSummary = (record,keys) => keys.map(k=>record[k]?meta(t(k),dateShort(record[k].slice(0,10)),record[k].slice(11),'JST'):'').join('');
 
 function roundForm(l) {
@@ -322,10 +323,15 @@ function detail(l) {
   const missing=missingFields(l);
   l={...l};for(const k of fields)if(!visible(k))l[k]='';if(!visible('artistSchedule'))l.appearances=[];if(!visible('artists'))l.artists=[];
   const hints=missing.length?'<div class="missing-values">'+missing.map(k=>'<span class="missing-field">'+esc(t(k))+'　—</span>').join('')+'</div>':'';
-  return liveSummary(l)+hints+
+  const ready=canShow(l);
+  const shortcut=(action,icon,label,description)=>`<button type="button" data-act="${action}" ${idAttr(l)} aria-label="${esc(t(description))}">${lineIcon(icon)}<span>${esc(t(label))}</span></button>`;
+  return liveSummary(l,true)+hints+
   `<div class="chips">${l.artists.map(a=>`<span class="badge">${dots([a])}${esc(a)}</span>`).join('')}</div>
-  <div class="detail-toolbar">${showButton(l)}${button(t('editAccess'),'access-edit','soft',idAttr(l))}${button(t('timetable'),'timetable','soft',idAttr(l))}${button(t('edit'),'edit','soft')}</div>
-  <section class="detail-section"><h2>${t('ticketInfo')}</h2>
+  <div class="detail-toolbar">
+    ${shortcut(ready?'ticket':'access-edit','wallet','ticketShort',ready?'showTicket':'editAccess')}
+    ${shortcut('timetable','clock','timetableShort','timetable')}
+  </div>
+  <section class="detail-section"><div class="ticket-heading"><h2>${t('ticketInfo')}</h2>${ready?editIcon('access-edit',t('editAccess'),idAttr(l)):''}</div>
     ${statusBadge(l.notGoing?'notGoing':primaryStatus(l))}
     ${milestoneSummary(l,pickupNodes)}${l.pickedUp?meta(t('picked')):''}
     <div class="actions">${link(l.official,t('official'))}${link(l.announcement,t('announcement'))}${link(l.pickupUrl,t('goPickup'))}
