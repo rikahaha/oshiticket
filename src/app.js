@@ -6,7 +6,7 @@ import {snapshotReview,restoreReview,review,dirtySource,stale,undoImport} from '
 import {colorSettings,defaultTicket,performerMarks,dot} from './calendar-colors.js';
 import {missingFields,shadeFields,filterRows} from './completeness.js';
 import {createGuide} from './guide.js';
-import {connectBack,returnFocus,trackAddButton} from './navigation.js';
+import {connectBack,returnFocus} from './navigation.js';
 import {button,heading,idAttr} from './controls.js';
 import {imageSource,imageLoader} from './image-view.js';
 import {lives,memories,loadState,commit,update,changeRound,saveOrganizer,saveMemories,replaceAll,backup} from './state.js';
@@ -84,7 +84,6 @@ const card = (l, where, marker='') => recordCard(l, {marker,
   actions:where==='today'?showButton(l)+(l.images.some(i=>i.kind==='timetable')?button(t('timetable'),'timetable','soft',idAttr(l)):''):''
 });
 const listCards = (items,where) => items.length ? items.map(l=>card(l,where)).join('') : empty('none');
-const updateAddPosition = trackAddButton(root);
 const memory = memoryUI({
   root,t,esc,dateLabel,language:()=>lang,get:()=>memories,getLives:()=>lives,drawScreen:render,run,onExit:fromHome=>navigate(fromHome?'':page==='oshi'&&!current?'oshi-detail':'detail',true),
   save:saveMemories,visibleArtists
@@ -536,7 +535,6 @@ function render(preserveFocus=true,transition='') {
   <main>${!view&&page==='today'?guide.home():''}${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
   ${view||nestedMemory?'':`<footer>${['today','calendar','list'].includes(page)?`<div class="add-row">${button('＋ '+t('add'),'add','primary')}</div>`:''}${primaryNavigation([{key:'today',text:t('homeTab'),icon:'today'},{key:liveTab,text:t('liveTab'),icon:'live'},{key:'wallet',text:t('walletTab'),icon:'wallet'},{key:'oshi',text:t('oshiTab'),icon:'oshi'},{key:'memories',text:t('memoryTab'),icon:'memories'}],page,t('mainNav'))}</footer>`}</div>`;
   refreshWallpaper();
-  updateAddPosition();
   const nextStrip=root.querySelector('.calendar-artists');
   if(nextStrip)nextStrip.scrollLeft=artistScroll;
   if(view==='profile-form')profileColor(root.querySelector('[name=profileColor]'),memories.oshiColors,oshiName,t,esc);
