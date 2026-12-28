@@ -1,6 +1,7 @@
 import { wallpaperPreference } from "./database.js?v=storage4";
 import { storageMessage } from "./errors.js";
 
+import { contrast } from "./theme.js?v=organizer1";
 import { selectField } from "./ui.js?v=organizer1";
 
 const modes = {
@@ -80,6 +81,37 @@ export function filterSettings(value) {
   };
 }
 
+export function cardSettings(value) {
+  return {
+    cardMode: value.cardMode === "custom" ? "custom" : "auto",
+    cardColor: /^#[a-f0-9]{6}$/i.test(value.cardColor)
+      ? value.cardColor
+      : "#ffffff",
+    transparency: Number.isFinite(value.transparency)
+      ? clamp(value.transparency)
+      : 0.5,
+  };
+}
+
+function paintCards(target, picture) {
+  const { cardMode, cardColor, transparency } = cardSettings(picture);
+  target.style.setProperty(
+    "--card-alpha",
+    Math.round(100 - transparency * 100) + "%",
+  );
+  if (cardMode === "auto") {
+    target.style.removeProperty("--card-fill");
+    target.style.removeProperty("--card-text");
+    target.removeAttribute("data-fixed-card");
+    return;
+  }
+  const lightText =
+    contrast(cardColor, "#ffffff") > contrast(cardColor, "#000000");
+  target.setAttribute("data-fixed-card", "");
+  target.style.setProperty("--card-fill", cardColor);
+  target.style.setProperty("--card-text", lightText ? "#ffffff" : "#000000");
+}
+
 function paint(frame, picture) {
   const img = frame.querySelector("img");
   frame.hidden = !picture;
@@ -109,7 +141,10 @@ export function wallpaperButton(t) {
 }
 export function refreshWallpaper() {
   const frame = document.querySelector("#app .wallpaper-layer");
-  if (frame) paint(frame, current);
+  if (frame) {
+    paint(frame, current);
+    if (current) paintCards(frame.parentElement.querySelector("main"), current);
+  }
   document.querySelectorAll?.(".wallpaper-button img").forEach((img) => {
     img.hidden = !current;
     if (current) {
@@ -128,14 +163,21 @@ export function editWallpaper(t) {
     <header><button class="text" data-dismiss>${t("cancelReview")}</button>
     <strong id="wp-title">${t("wallpaper")}</strong>
     <button class="primary" data-apply>${t("saveChanges")}</button></header>
-    <div class="wp-space"></div>
+    <div class="wp-space"><div class="wp-sample" hidden>
+      <strong>${t("todayShows")}</strong><small>${t("wpSample")}</small>
+    </div></div>
     <div class="wp-tools">
       <p data-hint>${t("wallpaperHint")}</p>
       <div data-adjust><p>${t("wallpaperDrag")}</p>
+      <div class="seg live-switch">
+        <button type="button" data-panel="photo">${t("wallpaperFilter")}</button>
+        <button type="button" data-panel="cards">${t("wpCards")}</button>
+      </div>
       <div class="wp-filter">
       ${selectField({ name: "wp-filter", label: t("wallpaperFilter"), keys: Object.keys(modes), localize: (k) => t(modes[k]) })}
+      ${selectField({ name: "wp-card", label: t("wpCardColor"), keys: ["auto", "custom"], localize: (k) => t(k === "auto" ? "wpCardAuto" : "wpCardFixed") })}
       <input type="color" aria-label="${t("wpCustom")}"></div>
-      <label data-strength>${t("wallpaperShade")} <output></output>
+      <label data-strength><span>${t("wallpaperShade")}</span> <output></output>
       <input type="range" min="0" max="100" step="1"></label></div>
       <input hidden type="file" accept="image/*">
       <button class="soft wide" data-pick>${t("wallpaperPick")}</button>
@@ -144,25 +186,46 @@ export function editWallpaper(t) {
     </div>`;
   const get = (s) => dialog.querySelector(s);
   const frame = get(".wallpaper-layer"),
-    mode = get("select"),
+    mode = get("[name=wp-filter]"),
+    cardMode = get("[name=wp-card]"),
+    sample = get(".wp-sample"),
+    panels = dialog.querySelectorAll("[data-panel]"),
     tint = get("[type=color]"),
     slider = get("[type=range]"),
     input = get("[type=file]");
-  let draft = current ? { ...current } : null,
+  let cards = false,
+    draft = current ? { ...current } : null,
     drag = null,
     busy = false;
   function draw() {
     paint(frame, draft);
     get("[data-hint]").hidden = !!draft;
     get("[data-adjust]").hidden = get("[data-remove]").hidden = !draft;
+    sample.hidden = !draft;
     if (draft) {
+      paintCards(sample, draft);
       const settings = filterSettings(draft);
+      const card = cardSettings(draft);
+      panels.forEach((button) => {
+        const active = (button.dataset.panel === "cards") === cards;
+        button.classList.toggle("chosen", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      mode.closest("label").hidden = cards;
+      cardMode.closest("label").hidden = !cards;
       mode.value = settings.mode;
-      tint.hidden = mode.value !== "custom";
-      if (tint.value !== settings.tint.toLowerCase())
-        tint.value = settings.tint;
-      get("[data-strength]").hidden = mode.value === "original";
-      slider.value = Math.round(settings.shade * 100);
+      cardMode.value = card.cardMode;
+      tint.hidden = (cards ? cardMode : mode).value !== "custom";
+      tint.setAttribute("aria-label", t(cards ? "wpCardColor" : "wpCustom"));
+      const color = cards ? card.cardColor : settings.tint;
+      if (tint.value !== color.toLowerCase()) tint.value = color;
+      get("[data-strength]").hidden = !cards && mode.value === "original";
+      get("[data-strength] span").textContent = t(
+        cards ? "wpTransparency" : "wallpaperShade",
+      );
+      slider.value = Math.round(
+        (cards ? card.transparency : settings.shade) * 100,
+      );
       get("output").textContent = slider.value + "%";
     }
     get("[data-apply]").disabled = busy || (!current && !draft);
@@ -189,7 +252,11 @@ export function editWallpaper(t) {
     try {
       const next = await prepare(file);
       release();
-      draft = { ...next, ...filterSettings(draft || next) };
+      draft = {
+        ...next,
+        ...filterSettings(draft || next),
+        ...cardSettings(draft || next),
+      };
     } catch {
       get("[role=alert]").textContent = t("wallpaperInvalid");
     } finally {
@@ -201,16 +268,27 @@ export function editWallpaper(t) {
     draft = null;
     draw();
   };
+  panels.forEach(
+    (button) =>
+      (button.onclick = () => {
+        cards = button.dataset.panel === "cards";
+        draw();
+      }),
+  );
+  cardMode.onchange = () => {
+    draft.cardMode = cardMode.value;
+    draw();
+  };
   mode.onchange = () => {
     draft.mode = mode.value;
     draw();
   };
   tint.oninput = () => {
-    draft.tint = tint.value;
+    draft[cards ? "cardColor" : "tint"] = tint.value;
     draw();
   };
   slider.oninput = () => {
-    draft.shade = Number(slider.value) / 100;
+    draft[cards ? "transparency" : "shade"] = Number(slider.value) / 100;
     draw();
   };
   frame.onpointerdown = (e) => {
@@ -246,6 +324,7 @@ export function editWallpaper(t) {
         x: draft.x,
         y: draft.y,
         ...filterSettings(draft),
+        ...cardSettings(draft),
       };
       await wallpaperPreference(record);
       if (current && current.image !== draft?.image)
