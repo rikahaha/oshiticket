@@ -1,7 +1,7 @@
 // Offline app shell only. No ticket images, memos, external links or personal data
 // are cached here; IndexedDB is the existing local source of truth.
 const PREFIX='oshi-ticket-organizer-';
-const CACHE=PREFIX+'f2357a57d093e12b';
+const CACHE=PREFIX+'95cfad77805f87de';
 const ASSETS=[
   "./",
   "./index.html",
@@ -44,6 +44,7 @@ const ASSETS=[
   "./src/scheduler.js",
   "./src/domain.js",
   "./src/memory-ui.js?v=storage4",
+  "./src/recap-design.js",
   "./src/png-export.js?v=png1",
   "./src/memory-labels.js?v=ui3",
   "./src/i18n.js?v=storage4",

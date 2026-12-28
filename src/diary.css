@@ -107,3 +107,12 @@
 .memory-panel #anniversary-card-image[hidden]{display:none}
 .anniversary-design{margin-block:1rem;border-block:1px solid var(--line);padding-block:.5rem}
 .anniversary-design summary{padding-block:.6rem;color:var(--purple);font-weight:650;cursor:pointer}
+.recap-controls [hidden],.recap-sheet [hidden]{display:none}
+.recap-sheet[data-crop=true] canvas{touch-action:none;cursor:move}
+.recap-controls .rd-seg.live-switch button{min-width:0;padding-inline:3px;font-size:.84rem;overflow-wrap:anywhere}
+.recap-controls .rd-slider{display:block}
+.rd-slider output{float:right}
+.rd-slider input{width:100%;padding-inline:0;accent-color:var(--action)}
+.recap-controls .actions,.recap-controls .recap-switches{margin-block:var(--space-md)}
+.recap-controls [data-memory=png]{margin-top:var(--space-md)}
+@media(max-width:360px){.recap-sheet{margin-inline:0}}

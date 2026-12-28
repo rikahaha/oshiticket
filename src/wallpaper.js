@@ -1,7 +1,7 @@
 import { wallpaperPreference } from "./database.js?v=storage4";
 import { storageMessage } from "./errors.js";
 
-import { contrast } from "./theme.js?v=organizer1";
+import { blendHex, surfaceTokens, tones } from "./theme.js?v=organizer1";
 import { selectField } from "./ui.js?v=organizer1";
 
 const modes = {
@@ -14,8 +14,8 @@ const limit = 2400;
 const clamp = (n) => Math.min(1, Math.max(0, n));
 let current = null;
 
-export function moveCrop(start, dx, dy, width, height, iw, ih) {
-  const scale = Math.max(width / iw, height / ih);
+export function moveCrop(start, dx, dy, width, height, iw, ih, zoom = 1) {
+  const scale = Math.max(width / iw, height / ih) * zoom;
   const x = iw * scale - width,
     y = ih * scale - height;
   return {
@@ -24,7 +24,7 @@ export function moveCrop(start, dx, dy, width, height, iw, ih) {
   };
 }
 
-async function decode(blob) {
+export async function decode(blob) {
   const image = new Image();
   image.src = URL.createObjectURL(blob);
   try {
@@ -36,7 +36,7 @@ async function decode(blob) {
   }
 }
 
-async function prepare(file) {
+export async function prepare(file) {
   if (!/^image\/(jpeg|png|webp|avif|heic|heif|gif)$/i.test(file.type))
     throw Error("image");
   const source = await decode(file);
@@ -62,7 +62,19 @@ async function prepare(file) {
   }
 }
 
+let observing = false;
 export async function loadWallpaper() {
+  if (!observing && typeof window.MutationObserver !== "undefined") {
+    observing = true;
+    new window.MutationObserver(refreshWallpaper).observe(
+      document.documentElement,
+      {
+        attributes: true,
+        attributeFilter: ["data-app-theme", "data-accent", "style"],
+      },
+    );
+    window.addEventListener("resize", refreshWallpaper);
+  }
   try {
     const saved = await wallpaperPreference();
     if (saved?.blob?.type === "image/jpeg")
@@ -94,6 +106,77 @@ export function cardSettings(value) {
   };
 }
 
+export function textSettings(value) {
+  return {
+    textMode: ["light", "dark", "custom"].includes(value.textMode)
+      ? value.textMode
+      : "auto",
+    textColor: /^#[a-f0-9]{6}$/i.test(value.textColor)
+      ? value.textColor
+      : tones.light,
+  };
+}
+export function appPicture() {
+  return current;
+}
+export function photoTint(picture, neutral) {
+  const { mode, tint, shade } = filterSettings(picture);
+  const css = window.getComputedStyle(document.documentElement);
+  const accent =
+    css.getPropertyValue("--oshi-base").trim() ||
+    css.getPropertyValue("--purple").trim();
+  return {
+    color: mode === "oshi" ? accent : mode === "custom" ? tint : neutral,
+    alpha: mode === "original" ? 0 : shade,
+  };
+}
+const thumbnails = new WeakMap();
+function backdropSamples(picture, fill, alpha) {
+  const img = picture.image;
+  const css = window.getComputedStyle(document.documentElement);
+  const tint = photoTint(picture, css.getPropertyValue("--background").trim());
+  const ratio =
+    Math.min(
+      window.innerWidth,
+      parseFloat(css.getPropertyValue("--shell-width")) || window.innerWidth,
+    ) / window.innerHeight;
+  const w = Math.min(img.naturalWidth, img.naturalHeight * ratio),
+    h = w / ratio;
+  const key = [picture.x, picture.y, ratio].join();
+  let cache = thumbnails.get(img);
+  if (cache?.key !== key) {
+    const c = document.createElement("canvas");
+    c.width = 6;
+    c.height = 10;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(
+      img,
+      (img.naturalWidth - w) * picture.x,
+      (img.naturalHeight - h) * picture.y,
+      w,
+      h,
+      0,
+      0,
+      c.width,
+      c.height,
+    );
+    const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+    const colors = [];
+    for (let i = 0; i < pixels.length; i += 4)
+      colors.push(
+        "#" +
+          Array.from(pixels.slice(i, i + 3), (v) =>
+            v.toString(16).padStart(2, "0"),
+          ).join(""),
+      );
+    cache = { key, colors };
+    thumbnails.set(img, cache);
+  }
+  return cache.colors.map((bg) =>
+    blendHex(fill, blendHex(tint.color, bg, tint.alpha), alpha),
+  );
+}
+
 function paintCards(target, picture) {
   const { cardMode, cardColor, transparency, frosted } = cardSettings(picture);
   target.toggleAttribute("data-no-frost", !frosted);
@@ -101,17 +184,43 @@ function paintCards(target, picture) {
     "--card-alpha",
     Math.round(100 - transparency * 100) + "%",
   );
-  if (cardMode === "auto") {
-    target.style.removeProperty("--card-fill");
-    target.style.removeProperty("--card-text");
-    target.removeAttribute("data-fixed-card");
-    return;
-  }
-  const lightText =
-    contrast(cardColor, "#ffffff") > contrast(cardColor, "#000000");
-  target.setAttribute("data-fixed-card", "");
-  target.style.setProperty("--card-fill", cardColor);
-  target.style.setProperty("--card-text", lightText ? "#ffffff" : "#000000");
+  const fill =
+    cardMode === "custom"
+      ? cardColor
+      : window
+          .getComputedStyle(document.documentElement)
+          .getPropertyValue("--paper")
+          .trim();
+  if (cardMode === "custom") target.style.setProperty("--card-fill", fill);
+  else target.style.removeProperty("--card-fill");
+  const { textMode, textColor } = textSettings(picture);
+  const opaque = window.matchMedia(
+    "(prefers-contrast:more),(prefers-reduced-transparency:reduce)",
+  ).matches;
+  const palette = surfaceTokens(
+    backdropSamples(picture, fill, opaque ? 1 : 1 - transparency),
+    textMode,
+    textColor,
+  );
+  const accent = window
+    .getComputedStyle(document.documentElement)
+    .getPropertyValue("--action")
+    .trim();
+  const secondary = blendHex(accent, fill, 0.16);
+  target.style.setProperty("--card-secondary", secondary);
+  target.style.setProperty(
+    "--on-card-secondary",
+    surfaceTokens([secondary]).ink,
+  );
+  target.style.setProperty("--card-text", palette.ink);
+  target.style.setProperty("--card-muted", palette.muted);
+  target.style.setProperty(
+    "--card-shadow",
+    palette.low
+      ? "0 0 3px " + palette.halo + ",0 0 1px " + palette.halo
+      : "none",
+  );
+  return palette.low && textMode !== "auto";
 }
 
 function paint(frame, picture) {
@@ -181,6 +290,10 @@ export function editWallpaper(t) {
       <input type="color" aria-label="${t("wpCustom")}"></div>
       <label data-strength><span>${t("wallpaperShade")}</span> <output></output>
       <input type="range" min="0" max="100" step="1"></label>
+      <div class="wp-filter" data-text-options>
+      ${selectField({ name: "wp-ink", label: t("cardInk"), keys: ["auto", "light", "dark", "custom"], localize: (k) => t({ auto: "autoInk", light: "wpLight", dark: "wpDark", custom: "wpCustom" }[k]) })}
+      <input type="color" data-text-color aria-label="${t("cardInk")}"></div>
+      <small data-contrast>${t("wpContrast")}</small>
       <label class="wp-frost">${t("wpFrost")}<input type="checkbox" role="switch"></label></div>
       <input hidden type="file" accept="image/*">
       <button class="soft wide" data-pick>${t("wallpaperPick")}</button>
@@ -191,6 +304,8 @@ export function editWallpaper(t) {
   const frame = get(".wallpaper-layer"),
     mode = get("[name=wp-filter]"),
     cardMode = get("[name=wp-card]"),
+    ink = get("[name=wp-ink]"),
+    inkPicker = get("[data-text-color]"),
     frost = get(".wp-frost input"),
     sample = get(".wp-sample"),
     panels = dialog.querySelectorAll("[data-panel]"),
@@ -207,7 +322,13 @@ export function editWallpaper(t) {
     get("[data-adjust]").hidden = get("[data-remove]").hidden = !draft;
     sample.hidden = !draft;
     if (draft) {
-      paintCards(sample, draft);
+      const warning = paintCards(sample, draft);
+      const text = textSettings(draft);
+      ink.value = text.textMode;
+      inkPicker.value = text.textColor;
+      inkPicker.hidden = ink.value !== "custom";
+      get("[data-text-options]").hidden = !cards;
+      get("[data-contrast]").hidden = !cards || !warning;
       const settings = filterSettings(draft);
       const card = cardSettings(draft);
       panels.forEach((button) => {
@@ -262,6 +383,7 @@ export function editWallpaper(t) {
         ...next,
         ...filterSettings(draft || next),
         ...cardSettings(draft || next),
+        ...textSettings(draft || next),
       };
     } catch {
       get("[role=alert]").textContent = t("wallpaperInvalid");
@@ -281,6 +403,14 @@ export function editWallpaper(t) {
         draw();
       }),
   );
+  ink.onchange = () => {
+    draft.textMode = ink.value;
+    draw();
+  };
+  inkPicker.oninput = () => {
+    draft.textColor = inkPicker.value;
+    draw();
+  };
   frost.onchange = () => {
     draft.frosted = frost.checked;
     draw();
@@ -321,7 +451,7 @@ export function editWallpaper(t) {
         draft.image.naturalHeight,
       ),
     );
-    paint(frame, draft);
+    draw();
   };
   frame.onlostpointercapture = () => {
     drag = null;
@@ -335,6 +465,7 @@ export function editWallpaper(t) {
         y: draft.y,
         ...filterSettings(draft),
         ...cardSettings(draft),
+        ...textSettings(draft),
       };
       await wallpaperPreference(record);
       if (current && current.image !== draft?.image)
@@ -351,7 +482,13 @@ export function editWallpaper(t) {
   dialog.oncancel = (e) => {
     if (busy) e.preventDefault();
   };
+  const changes = new window.MutationObserver(draw);
+  changes.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-app-theme"],
+  });
   dialog.onclose = () => {
+    changes.disconnect();
     release();
     dialog.remove();
   };
