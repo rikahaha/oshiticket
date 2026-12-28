@@ -13,12 +13,14 @@ export function createThemeController({storage,media,root,meta}) {
     applied=key;
     if(!base){
       root.removeAttribute('data-accent');
+      root.style.removeProperty('--oshi-base');
       for(const name of ['primary','on-primary','container','border','tint']) root.style.removeProperty('--theme-'+name);
       return;
     }
     const style=window.getComputedStyle(root);
     const surfaces=['paper','background','control-surface','soft-surface','neutral-surface','media-surface','viewer-surface','overdue-surface','attention-surface'].map(name=>style.getPropertyValue('--'+name).trim());
     for(const [name,color] of Object.entries(accentTokens(base,dark,surfaces))) root.style.setProperty('--'+name,color);
+    root.style.setProperty('--oshi-base',base);
     root.setAttribute('data-accent','custom');
   }
   try {mode=resolveThemeMode(storage?.getItem(themeStorageKey));} catch {}

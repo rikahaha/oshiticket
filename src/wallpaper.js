@@ -1,6 +1,14 @@
 import { wallpaperPreference } from "./database.js?v=storage4";
 import { storageMessage } from "./errors.js";
 
+import { selectField } from "./ui.js?v=organizer1";
+
+const modes = {
+  neutral: "wpNeutral",
+  original: "wpOriginal",
+  oshi: "wpOshi",
+  custom: "wpCustom",
+};
 const limit = 2400;
 const clamp = (n) => Math.min(1, Math.max(0, n));
 let current = null;
@@ -63,6 +71,15 @@ export async function loadWallpaper() {
   }
 }
 
+// Previous wallpapers stored only a shade. Keep their appearance until edited.
+export function filterSettings(value) {
+  return {
+    mode: Object.hasOwn(modes, value.mode) ? value.mode : "neutral",
+    tint: /^#[a-f0-9]{6}$/i.test(value.tint) ? value.tint : "#a18ad6",
+    shade: Number.isFinite(value.shade) ? clamp(value.shade) : 0.62,
+  };
+}
+
 function paint(frame, picture) {
   const img = frame.querySelector("img");
   frame.hidden = !picture;
@@ -72,7 +89,10 @@ function paint(frame, picture) {
   }
   if (img.src !== picture.image.src) img.src = picture.image.src;
   img.style.objectPosition = picture.x * 100 + "% " + picture.y * 100 + "%";
-  frame.style.setProperty("--shade", picture.shade);
+  const { mode, tint, shade } = filterSettings(picture);
+  frame.dataset.filter = mode;
+  frame.style.setProperty("--wp-custom", tint);
+  frame.style.setProperty("--shade", mode === "original" ? 0 : shade);
 }
 
 const canvasMarkup =
@@ -112,8 +132,11 @@ export function editWallpaper(t) {
     <div class="wp-tools">
       <p data-hint>${t("wallpaperHint")}</p>
       <div data-adjust><p>${t("wallpaperDrag")}</p>
-      <label>${t("wallpaperShade")} <output></output>
-      <input type="range" min="40" max="88" step="1"></label></div>
+      <div class="wp-filter">
+      ${selectField({ name: "wp-filter", label: t("wallpaperFilter"), keys: Object.keys(modes), localize: (k) => t(modes[k]) })}
+      <input type="color" aria-label="${t("wpCustom")}"></div>
+      <label data-strength>${t("wallpaperShade")} <output></output>
+      <input type="range" min="0" max="100" step="1"></label></div>
       <input hidden type="file" accept="image/*">
       <button class="soft wide" data-pick>${t("wallpaperPick")}</button>
       <button class="text danger wide" data-remove>${t("wallpaperRemove")}</button>
@@ -121,6 +144,8 @@ export function editWallpaper(t) {
     </div>`;
   const get = (s) => dialog.querySelector(s);
   const frame = get(".wallpaper-layer"),
+    mode = get("select"),
+    tint = get("[type=color]"),
     slider = get("[type=range]"),
     input = get("[type=file]");
   let draft = current ? { ...current } : null,
@@ -131,7 +156,13 @@ export function editWallpaper(t) {
     get("[data-hint]").hidden = !!draft;
     get("[data-adjust]").hidden = get("[data-remove]").hidden = !draft;
     if (draft) {
-      slider.value = Math.round(draft.shade * 100);
+      const settings = filterSettings(draft);
+      mode.value = settings.mode;
+      tint.hidden = mode.value !== "custom";
+      if (tint.value !== settings.tint.toLowerCase())
+        tint.value = settings.tint;
+      get("[data-strength]").hidden = mode.value === "original";
+      slider.value = Math.round(settings.shade * 100);
       get("output").textContent = slider.value + "%";
     }
     get("[data-apply]").disabled = busy || (!current && !draft);
@@ -140,7 +171,7 @@ export function editWallpaper(t) {
     busy = value;
     dialog.setAttribute("aria-busy", String(value));
     dialog
-      .querySelectorAll("button,input")
+      .querySelectorAll("button,input,select")
       .forEach((el) => (el.disabled = value));
     if (value) get("[role=alert]").textContent = "";
     draw();
@@ -158,7 +189,7 @@ export function editWallpaper(t) {
     try {
       const next = await prepare(file);
       release();
-      draft = next;
+      draft = { ...next, ...filterSettings(draft || next) };
     } catch {
       get("[role=alert]").textContent = t("wallpaperInvalid");
     } finally {
@@ -168,6 +199,14 @@ export function editWallpaper(t) {
   get("[data-remove]").onclick = () => {
     release();
     draft = null;
+    draw();
+  };
+  mode.onchange = () => {
+    draft.mode = mode.value;
+    draw();
+  };
+  tint.oninput = () => {
+    draft.tint = tint.value;
     draw();
   };
   slider.oninput = () => {
@@ -206,7 +245,7 @@ export function editWallpaper(t) {
         blob: draft.blob,
         x: draft.x,
         y: draft.y,
-        shade: draft.shade,
+        ...filterSettings(draft),
       };
       await wallpaperPreference(record);
       if (current && current.image !== draft?.image)
