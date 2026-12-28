@@ -326,17 +326,40 @@ button.oshi-settings,.memo-source summary,.memo-cover.soft{display:flex;align-it
 
 /* The preview uses the same viewport crop as the five tab roots. */
 .wallpaper-layer{position:fixed;inset:0;margin:auto;max-width:var(--shell-width);height:100dvh;pointer-events:none;overflow:hidden}
-.wallpaper-layer img{width:100%;height:100%;object-fit:cover;filter:saturate(.65)}
-.wallpaper-layer::after{content:"";position:absolute;inset:0;background:var(--background);opacity:var(--shade)}
+.wallpaper-layer img{width:100%;height:100%;object-fit:cover}
+.wallpaper-layer[data-filter=neutral] img{filter:saturate(calc(1 - var(--shade) * .56))}
+.wallpaper-layer[data-filter=oshi]{--wp-tint:var(--oshi-base,var(--purple))}
+.wallpaper-layer[data-filter=custom]{--wp-tint:var(--wp-custom)}
+.wallpaper-layer::after{content:"";position:absolute;inset:0;background:var(--wp-tint,var(--background));opacity:var(--shade)}
 .shell>.wallpaper-layer{z-index:-1}
 .shell:has(>.wallpaper-layer){isolation:isolate;background:transparent}
-.wallpaper-layer~main>:is(h1,h2,h3,p,.heading,.card,.oshi-card,.memo-card,.empty,.seg,section,.calendar,.task-fold,.ticket-card,.wallet-card,.calendar-artists){
-  background-color:color-mix(in srgb,var(--paper) 82%,transparent);
-  border-radius:var(--radius-control);padding:clamp(8px,2vw,14px)
+.wp-filter{display:flex;align-items:end;gap:.75rem;margin-bottom:.5rem}
+.wp-filter label{flex:1;min-width:0;margin:0}
+.wp-filter select{width:100%;margin-bottom:0}
+.wp-filter input[type=color]{width:3rem;height:3rem;padding:3px;margin:0;cursor:pointer}
+.wallpaper-layer~main{
+  --glass:color-mix(in srgb,var(--paper) 65%,transparent);
+  --glass-edge:color-mix(in srgb,var(--oshi-base,var(--purple)) 58%,var(--purple) 19%);
+  --glass-pad:clamp(10px,3vw,16px);
 }
-.wallpaper-layer~main .task.card{background-color:color-mix(in srgb,var(--soft-surface) 86%,transparent)}
-.wallpaper-layer~main .priority-task.card{background-color:var(--priority-surface)}
-.wallpaper-layer~main .overdue-task.card{background-color:var(--overdue-surface)}
+.wallpaper-layer~main>:is(h1,h2,h3,p,.heading,.card,.oshi-card,.memo-card,.empty,.seg,section,.calendar,.task-fold,.ticket-card,.wallet-card,.calendar-artists,.month-head,.mem-calendar,.list-filters,.same-day,.actions,.week,.grid){
+  background:var(--glass);border:1px solid var(--glass-edge);border-radius:var(--radius-control);
+  padding:var(--glass-pad);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)
+}
+.wallpaper-layer~main>h1:has(+small){margin-bottom:0;border-bottom:0;border-radius:var(--radius-control) var(--radius-control) 0 0;padding-bottom:0}
+.wallpaper-layer~main>h1+small{
+  display:block;margin-top:0;padding:0 var(--glass-pad) var(--glass-pad);
+  background:var(--glass);border:1px solid var(--glass-edge);border-top:0;
+  border-radius:0 0 var(--radius-control) var(--radius-control);color:var(--ink);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)
+}
+.wallpaper-layer~main>:is(.week,.grid){padding-inline:4px}
+.wallpaper-layer~main>.week{margin-bottom:0;border-bottom:0;border-radius:var(--radius-control) var(--radius-control) 0 0}
+.wallpaper-layer~main>.week+.grid{margin-top:0;border-top:0;border-radius:0 0 var(--radius-control) var(--radius-control)}
+.wallpaper-layer~main .empty,.wallpaper-layer~main .record-date{background:color-mix(in srgb,var(--soft-surface) 46%,transparent);color:var(--ink)}
+.wallpaper-layer~main .task.card:not(.priority-task,.overdue-task){background-color:var(--glass)}
+.wallpaper-layer~main .priority-task.card{background-color:color-mix(in srgb,var(--priority-surface) 85%,transparent)}
+.wallpaper-layer~main .overdue-task.card{background-color:color-mix(in srgb,var(--overdue-surface) 90%,transparent)}
 .wallpaper-button{display:flex;align-items:center;gap:.75rem;margin-block:.75rem;text-align:start}
 .wallpaper-button span:first-child{flex:1}
 .wallpaper-button img{width:2rem;aspect-ratio:3/4;object-fit:cover;border-radius:.35rem}
@@ -356,5 +379,5 @@ dialog.wallpaper-editor{width:100%;max-width:min(100vw,var(--shell-width));heigh
 .wp-tools input[type=range]{padding:0;width:100%;accent-color:var(--purple)}
 .wp-tools [role=alert]{color:var(--overdue-ink)}
 @media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
-  .wallpaper-layer::after{opacity:max(.86,var(--shade))}
+  .wallpaper-layer~main{--glass:var(--paper);--glass-edge:var(--purple)}
 }
