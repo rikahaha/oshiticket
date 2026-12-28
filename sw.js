@@ -1,7 +1,7 @@
 // Offline app shell only. No ticket images, memos, external links or personal data
 // are cached here; IndexedDB is the existing local source of truth.
 const PREFIX='oshi-ticket-organizer-';
-const CACHE=PREFIX+'83a71fa573495010';
+const CACHE=PREFIX+'837b986b3346cdfd';
 const ASSETS=[
   "./",
   "./index.html",
@@ -21,6 +21,7 @@ const ASSETS=[
   "./src/colors.js?v=organizer1",
   "./src/wallpaper.js",
   "./src/errors.js",
+  "./src/theme.js?v=organizer1",
   "./src/memo-photos.js",
   "./src/live-entry.js",
   "./src/gallery.js",
@@ -47,8 +48,7 @@ const ASSETS=[
   "./src/memory-labels.js?v=ui3",
   "./src/i18n.js?v=storage4",
   "./src/announcement.js?v=artisttags1",
-  "./src/names.js?v=artisttags1",
-  "./src/theme.js?v=organizer1"
+  "./src/names.js?v=artisttags1"
 ];
 const urls=new Set(ASSETS.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>{

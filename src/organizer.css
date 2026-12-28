@@ -339,11 +339,17 @@ button.oshi-settings,.memo-source summary,.memo-cover.soft{display:flex;align-it
 .wp-filter label{flex:1;min-width:0;margin:0}
 .wp-filter select{width:100%;margin-bottom:0}
 .wp-filter input[type=color]{width:3rem;height:3rem;padding:3px;margin:0;cursor:pointer}
-.wallpaper-layer~main{
-  --glass:color-mix(in srgb,var(--paper) 50%,transparent);
+.wallpaper-layer~main,.wp-sample{
+  --glass:color-mix(in srgb,var(--card-fill,var(--paper)) var(--card-alpha,50%),transparent);
   --glass-pad:clamp(10px,3vw,16px);
 }
-.wallpaper-layer~main>:is(h1,h2,h3,p,.heading,.card,.oshi-card,.memo-card,.empty,.seg,section,.calendar,.task-fold,.ticket-card,.wallet-card,.calendar-artists,.month-head,.mem-calendar,.list-filters,.same-day,.actions,.week,.grid){
+[data-fixed-card]{
+  --ink:var(--card-text);--muted:var(--card-text);color:var(--ink);
+}
+main[data-fixed-card] :is(input,select,textarea,.round-card,.priority-task,.overdue-task){color:var(--app-ink)}
+.shell:has(>main[data-fixed-card]){--app-ink:var(--ink)}
+main[data-fixed-card] .seg.live-switch button:not(.chosen){color:var(--ink)}
+.wp-sample,.wallpaper-layer~main>:is(h1,h2,h3,p,.heading,.card,.oshi-card,.memo-card,.empty,.seg,section,.calendar,.task-fold,.ticket-card,.wallet-card,.calendar-artists,.month-head,.mem-calendar,.list-filters,.same-day,.actions,.week,.grid){
   background:var(--glass);border:0;border-radius:var(--radius-control);
   padding:var(--glass-pad);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)
 }
@@ -373,12 +379,18 @@ dialog.wallpaper-editor{width:100%;max-width:min(100vw,var(--shell-width));heigh
 .wallpaper-editor header,.wp-tools{position:relative;background:color-mix(in srgb,var(--paper) 94%,transparent);padding:1rem;flex:none}
 .wallpaper-editor header{display:flex;gap:.5rem;align-items:center;justify-content:space-between;padding-top:max(1rem,env(safe-area-inset-top))}
 .wallpaper-editor header button{white-space:normal}
-.wp-space{min-height:20dvh;flex:1;pointer-events:none}
+@media(max-width:360px){.wallpaper-editor header{padding-inline:.5rem;gap:.25rem;font-size:.9rem}.wallpaper-editor header button{padding-inline:.5rem;flex-shrink:0}}
+.wp-space{position:relative;min-height:20dvh;flex:1;pointer-events:none;display:grid;place-items:center;user-select:none}
+.wp-sample{width:min(77%,22rem);box-shadow:0 4px 18px var(--shadow);padding:1rem}
+.wp-sample strong{font-size:1.08rem}
+.wp-tools .seg.live-switch{margin:0 0 .5rem}
+.wp-tools .seg.live-switch button{padding-inline:4px;font-size:.9rem}
+.wp-tools{max-height:calc(80dvh - 5rem - env(safe-area-inset-top,0px));overflow-y:auto}
 .wp-tools{padding-bottom:max(1rem,env(safe-area-inset-bottom));border-radius:var(--radius-card) var(--radius-card) 0 0}
 .wp-tools p{margin:0 0 .5rem;color:var(--muted)}
 .wp-tools output{float:right}
 .wp-tools input[type=range]{padding:0;width:100%;accent-color:var(--purple)}
 .wp-tools [role=alert]{color:var(--overdue-ink)}
 @media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
-  .wallpaper-layer~main{--glass:var(--paper)}
+  .wallpaper-layer~main,.wp-sample{--glass:var(--card-fill,var(--paper))}
 }
