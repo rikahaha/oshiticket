@@ -1,4 +1,11 @@
 const words = {
+ wallpaper:['背景图片','背景画像','Wallpaper'],
+ wallpaperPick:['选择照片','写真を選ぶ','Choose photo'],
+ wallpaperRemove:['移除背景图片','背景画像を削除','Remove wallpaper'],
+ wallpaperShade:['灰色滤镜','グレーフィルター','Gray filter'],
+ wallpaperDrag:['拖动照片调整取景','写真をドラッグして位置を調整','Drag the photo to adjust its position'],
+ wallpaperHint:['为五个主页选择背景。照片只保存在此浏览器，不会加入回忆或备份。','5つのタブに背景を設定します。写真はこのブラウザだけに保存され、思い出やバックアップには含まれません。','Choose a background for all five tabs. It stays in this browser, outside Memories and backups.'],
+ wallpaperInvalid:['无法读取照片，请尝试 JPG 或 PNG。','写真を読み込めません。JPG または PNG をお試しください。','Could not read this photo. Try a JPG or PNG.'],
  omitPhoto:['从月度回顾排除','月まとめから除外','Exclude from recap'],
  restorePhoto:['恢复到月度回顾','月まとめに戻す','Include in recap'],
  recapChoose:['点照片设为当天封面。排除只影响月度回顾，不会删除照片。','写真をタップしてこの日のカバーに設定。除外しても元の写真は残ります。','Tap a photo to set the day cover. Excluding it only affects the recap.'],

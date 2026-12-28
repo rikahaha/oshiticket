@@ -28,6 +28,7 @@ import {parseAnnouncements,validDate} from './announcement.js?v=artisttags1';
 import {statusTone} from './dashboard.js?v=ui2';
 import {esc,inputField,selectField,emptyState,meta,captureFocus,restoreFocus,lineIcon,editIcon,navigationHeader,createScrollMemory,primaryNavigation} from './ui.js?v=organizer1';
 import {createThemeController,themeModes} from './theme.js?v=organizer1';
+import {loadWallpaper,wallpaperButton,wallpaperLayer,refreshWallpaper,editWallpaper} from './wallpaper.js';
 const root = document.querySelector('#app');
 const theme=createThemeController({storage:localStorage,media:window.matchMedia?.('(prefers-color-scheme: dark)'),root:document.documentElement,meta:document.querySelector('meta[name=theme-color]')});
 let lang = resolveLocale(localStorage.getItem('oshi-lang'),navigator.languages), page = 'today', view = '', current = '';
@@ -375,13 +376,15 @@ function settings() {
     `<section class="settings-section"><h2>${t('appearance')}</h2>
     ${selectField({name:'theme',label:t('themeMode'),keys:themeModes,value:theme.mode,localize:k=>t(themes[k]),attrs:'id="theme-mode"'})}
     ${selectField({name:'language',label:t('language'),keys:locales,value:lang,localize:k=>['简体中文','日本語','English'][locales.indexOf(k)],attrs:'id="language"'})}
-    ${oshiSettings()}${preferences(t)}${draftList(t)}</section>
+    ${oshiSettings()}${wallpaperButton(t)}${preferences(t)}${draftList(t)}</section>
     <section class="settings-section"><h2>${t('dataManagement')}</h2>${button(t('backup'),'export','primary')}<label>${t('restore')}<input id="import" type="file" accept=".json,application/json"></label></section>`;
 }
 const scrollMemory=createScrollMemory();
 const origin=returnFocus(root);
 const closeGallery=bindGallery(root,t);
 const syncBack=connectBack(root,()=>{
+  const wallpaper=document.querySelector('.wallpaper-editor[open]');
+  if(wallpaper){if(wallpaper.getAttribute('aria-busy')!=='true')wallpaper.close();return true;}
   const dialog=root.querySelector('#delete-memo[open]');
   if(dialog){dialog.close();return true;}
   return closeGallery()||busy;
@@ -527,9 +530,11 @@ function render(preserveFocus=true,transition='') {
   const navMode=view==='ticket'?'focus':view||nestedMemory?'detail':'root';
   document.documentElement.lang=lang;
   root.innerHTML=`<div class="shell ${['ticket','image','timetable'].includes(view)?'viewer':''}">
+  ${navMode==="root"?wallpaperLayer():""}
   ${navigationHeader({mode:navMode,backLabel:t('back'),backTarget:nestedMemory?'memory':'app',settingsLabel:t('settings'),showSettings:!view&&(!memoryPage||memory.canOpenSettings())})}
   <main>${!view&&page==='today'?guide.home():''}${notice?`<p role="status" class="notice">${esc(notice)}</p>`:''}${screens[view||page](now)}</main>
   ${view||nestedMemory?'':`<footer>${['today','calendar','list'].includes(page)?`<div class="add-row">${button('＋ '+t('add'),'add','primary')}</div>`:''}${primaryNavigation([{key:'today',text:t('homeTab'),icon:'today'},{key:liveTab,text:t('liveTab'),icon:'live'},{key:'wallet',text:t('walletTab'),icon:'wallet'},{key:'oshi',text:t('oshiTab'),icon:'oshi'},{key:'memories',text:t('memoryTab'),icon:'memories'}],page,t('mainNav'))}</footer>`}</div>`;
+  refreshWallpaper();
   const nextStrip=root.querySelector('.calendar-artists');
   if(nextStrip)nextStrip.scrollLeft=artistScroll;
   if(view==='profile-form')profileColor(root.querySelector('[name=profileColor]'),memories.oshiColors,oshiName,t,esc);
@@ -749,9 +754,10 @@ root.addEventListener('click',event=>{
       }));
       break;
     }
+    case 'wallpaper': editWallpaper(t);break;
     case 'calendar-oshi':
     case 'oshi':
-      editColors({resolveName:n=>existingName(memories,n),names:visibleArtists(savedArtistNames()),colors:memories.oshiColors,t,esc,
+      editColors({wallpaper:()=>editWallpaper(t),resolveName:n=>existingName(memories,n),names:visibleArtists(savedArtistNames()),colors:memories.oshiColors,t,esc,
         preview:(...args)=>theme.setBase(args.length?args[0]:memories.oshiColors?.['']),
         save:async oshiColors=>{
           const next={...memories,oshiColors};
@@ -1072,6 +1078,7 @@ root.addEventListener('change',e=>{
 window.addEventListener('oshi-blocked', () => { root.textContent = t('upgradeBlocked'); });
 try {
   await loadState();
+  await loadWallpaper();
   guide.start(!lives.length&&!memories.photos.length&&!memories.anniversaries.length&&!profiles(memories).length&&!memoItems(memories).length&&!Object.keys(memories.oshiColors||{}).length);
 } catch (error) {
   // Never let the user write an empty fallback over an unreadable database.
