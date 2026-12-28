@@ -1,3 +1,4 @@
+import {wallpaperButton,refreshWallpaper} from './wallpaper.js';
 import {storageMessage} from './errors.js';
 import {captureFocus,restoreFocus} from './ui.js?v=organizer1';
 // The empty key is the fallback. Artist names remain user data, not CSS.
@@ -19,7 +20,7 @@ export function marks(colors) {
     .map(c=>`<i style="--oshi:${c}"></i>`).join('')+'</span>';
 }
 
-export function editColors({names,colors,t,esc,save,resolveName=n=>n,preview=()=>{}}) {
+export function editColors({wallpaper,names,colors,t,esc,save,resolveName=n=>n,preview=()=>{}}) {
   const opener = document.activeElement, focusRoot = document.querySelector('#app');
   const focused=focusRoot?captureFocus(focusRoot,opener):null;
   const draft = new Map(Object.entries(colors || {}));
@@ -35,6 +36,10 @@ export function editColors({names,colors,t,esc,save,resolveName=n=>n,preview=()=
   const rows = dialog.querySelector('.oshi-rows');
   const addRow=name=>colorRow(rows,name,draft,t,esc,preview);
   addRow('');
+  if(wallpaper){
+    rows.firstElementChild.insertAdjacentHTML('beforeend',wallpaperButton(t));
+    rows.querySelector('.wallpaper-button').onclick=wallpaper;
+  }
   for (const name of groups) addRow(name);
   dialog.querySelector('form').onsubmit = e=>{
     e.preventDefault();
@@ -57,6 +62,7 @@ export function editColors({names,colors,t,esc,save,resolveName=n=>n,preview=()=
   dialog.querySelector('[data-cancel]').onclick = ()=>dialog.close();
   dialog.onclose = ()=>{preview();dialog.remove();if(opener?.isConnected) opener.focus({preventScroll:true});else if(focusRoot) restoreFocus(focusRoot,focused);};
   document.body.append(dialog);
+  refreshWallpaper();
   dialog.showModal();
   dialog.querySelector('[data-cancel]').focus();
 }

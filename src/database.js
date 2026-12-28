@@ -294,3 +294,20 @@ export async function restore(lives, memories) {
 }
 export const write = (lives) => restore(lives, undefined);
 export const writeMemories = (memories) => restore(undefined, memories);
+
+// Device appearance is independent of record revisions, backups and image references.
+export async function wallpaperPreference(value) {
+  const { db } = await current(true);
+  return new Promise((resolve, reject) => {
+    const reading = value === undefined;
+    const tx = db.transaction("data", reading ? "readonly" : "readwrite");
+    const data = tx.objectStore("data");
+    const request = reading
+      ? data.get("wallpaper")
+      : value === null
+        ? data.delete("wallpaper")
+        : data.put(value, "wallpaper");
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () => reject(tx.error);
+  });
+}

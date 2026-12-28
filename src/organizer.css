@@ -2,7 +2,8 @@
    photo content. Existing semantic status colors and export palettes remain. */
 
 
-.shell{border-inline:0;max-width:560px}
+:root{--shell-width:560px}
+.shell{border-inline:0;max-width:var(--shell-width)}
 .shell>.navigation-header{border-bottom:0}
 .wordmark{font-size:1.5rem;letter-spacing:-.075em;font-weight:800;color:var(--ink)}
 .wordmark span{color:var(--purple)}
@@ -322,3 +323,38 @@ button.oshi-settings,.memo-source summary,.memo-cover.soft{display:flex;align-it
 .ticket-choice strong,.ticket-choice small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.45}
 .ticket-choice small{margin-block-start:.3em}
 .ticket-choice button{inline-size:100%;padding-inline:.35em;font-size:.92rem;white-space:nowrap}
+
+/* The preview uses the same viewport crop as the five tab roots. */
+.wallpaper-layer{position:fixed;inset:0;margin:auto;max-width:var(--shell-width);height:100dvh;pointer-events:none;overflow:hidden}
+.wallpaper-layer img{width:100%;height:100%;object-fit:cover;filter:saturate(.65)}
+.wallpaper-layer::after{content:"";position:absolute;inset:0;background:var(--background);opacity:var(--shade)}
+.shell>.wallpaper-layer{z-index:-1}
+.shell:has(>.wallpaper-layer){isolation:isolate;background:transparent}
+.wallpaper-layer~main>:is(h1,h2,h3,p,.heading,.card,.oshi-card,.memo-card,.empty,.seg,section,.calendar,.task-fold,.ticket-card,.wallet-card,.calendar-artists){
+  background-color:color-mix(in srgb,var(--paper) 82%,transparent);
+  border-radius:var(--radius-control);padding:clamp(8px,2vw,14px)
+}
+.wallpaper-layer~main .task.card{background-color:color-mix(in srgb,var(--soft-surface) 86%,transparent)}
+.wallpaper-layer~main .priority-task.card{background-color:var(--priority-surface)}
+.wallpaper-layer~main .overdue-task.card{background-color:var(--overdue-surface)}
+.wallpaper-button{display:flex;align-items:center;gap:.75rem;margin-block:.75rem;text-align:start}
+.wallpaper-button span:first-child{flex:1}
+.wallpaper-button img{width:2rem;aspect-ratio:3/4;object-fit:cover;border-radius:.35rem}
+html:has(.wallpaper-editor[open]){overflow:hidden}
+dialog.wallpaper-editor{width:100%;max-width:min(100vw,var(--shell-width));height:100dvh;max-height:100dvh;inset:0;margin:auto;padding:0;border:none;border-radius:0;background:var(--background);color:var(--ink);overscroll-behavior:contain}
+.wallpaper-editor[open]{display:flex;flex-direction:column}
+.wallpaper-editor .wallpaper-layer{pointer-events:auto;touch-action:none;cursor:move}
+.wallpaper-editor img{pointer-events:none;user-select:none}
+.wallpaper-editor [hidden],.wallpaper-button [hidden]{display:none}
+.wallpaper-editor header,.wp-tools{position:relative;background:color-mix(in srgb,var(--paper) 94%,transparent);padding:1rem;flex:none}
+.wallpaper-editor header{display:flex;gap:.5rem;align-items:center;justify-content:space-between;padding-top:max(1rem,env(safe-area-inset-top))}
+.wallpaper-editor header button{white-space:normal}
+.wp-space{min-height:20dvh;flex:1;pointer-events:none}
+.wp-tools{padding-bottom:max(1rem,env(safe-area-inset-bottom));border-radius:var(--radius-card) var(--radius-card) 0 0}
+.wp-tools p{margin:0 0 .5rem;color:var(--muted)}
+.wp-tools output{float:right}
+.wp-tools input[type=range]{padding:0;width:100%;accent-color:var(--purple)}
+.wp-tools [role=alert]{color:var(--overdue-ink)}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
+  .wallpaper-layer::after{opacity:max(.86,var(--shade))}
+}
