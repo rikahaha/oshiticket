@@ -351,14 +351,14 @@ main[data-fixed-card] :is(input,select,textarea,.round-card,.priority-task,.over
 main[data-fixed-card] .seg.live-switch button:not(.chosen){color:var(--ink)}
 .wp-sample,.wallpaper-layer~main>:is(h1,h2,h3,p,.heading,.card,.oshi-card,.memo-card,.empty,.seg,section,.calendar,.task-fold,.ticket-card,.wallet-card,.calendar-artists,.month-head,.mem-calendar,.list-filters,.same-day,.actions,.week,.grid){
   background:var(--glass);border:0;border-radius:var(--radius-control);
-  padding:var(--glass-pad);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)
+  padding:var(--glass-pad);-webkit-backdrop-filter:var(--card-blur,blur(6px));backdrop-filter:var(--card-blur,blur(6px))
 }
 .wallpaper-layer~main>h1:has(+small){margin-bottom:0;border-radius:var(--radius-control) var(--radius-control) 0 0;padding-bottom:0}
 .wallpaper-layer~main>h1+small{
   display:block;margin-top:0;padding:0 var(--glass-pad) var(--glass-pad);
   background:var(--glass);border:0;
   border-radius:0 0 var(--radius-control) var(--radius-control);color:var(--ink);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)
+  -webkit-backdrop-filter:var(--card-blur,blur(6px));backdrop-filter:var(--card-blur,blur(6px))
 }
 .wallpaper-layer~main>:is(.week,.grid){padding-inline:4px}
 .wallpaper-layer~main>.week{margin-bottom:0;border-radius:var(--radius-control) var(--radius-control) 0 0}
@@ -388,6 +388,13 @@ dialog.wallpaper-editor{width:100%;max-width:min(100vw,var(--shell-width));heigh
 .wp-tools{max-height:calc(80dvh - 5rem - env(safe-area-inset-top,0px));overflow-y:auto}
 .wp-tools{padding-bottom:max(1rem,env(safe-area-inset-bottom));border-radius:var(--radius-card) var(--radius-card) 0 0}
 .wp-tools p{margin:0 0 .5rem;color:var(--muted)}
+[data-no-frost]{--card-blur:none}
+.wp-tools .wp-frost{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:0 0 .5rem;cursor:pointer}
+.wp-frost input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:28px;min-height:0;border:0;padding:3px;margin:0;border-radius:99px;background:var(--control-border);cursor:pointer}
+.wp-frost input::before{content:"";display:block;background:white;width:22px;height:22px;border-radius:50%;box-shadow:0 1px 3px var(--shadow)}
+.wp-frost input:checked{background:var(--action)}
+.wp-frost input:checked::before{transform:translateX(20px)}
+@media(forced-colors:active){.wp-frost input[type=checkbox]{appearance:auto}.wp-frost input::before{display:none}}
 .wp-tools output{float:right}
 .wp-tools input[type=range]{padding:0;width:100%;accent-color:var(--purple)}
 .wp-tools [role=alert]{color:var(--overdue-ink)}

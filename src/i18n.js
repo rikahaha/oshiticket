@@ -11,6 +11,7 @@ const words = {
  wpCardColor:['卡片颜色','カードの色','Card color'],
  wpCardAuto:['跟随外观','外観に合わせる','Match appearance'],
  wpCardFixed:['自选颜色（固定）','好きな色（固定）','Custom (fixed)'],
+ wpFrost:['毛玻璃效果','すりガラス効果','Frosted glass'],
  wpTransparency:['卡片透明度','カードの透明度','Card transparency'],
  wpSample:['卡片预览','カードプレビュー','Card preview'],
  wpCustom:['自选颜色','好きな色','Custom color'],

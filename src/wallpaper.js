@@ -83,6 +83,7 @@ export function filterSettings(value) {
 
 export function cardSettings(value) {
   return {
+    frosted: value.frosted !== false,
     cardMode: value.cardMode === "custom" ? "custom" : "auto",
     cardColor: /^#[a-f0-9]{6}$/i.test(value.cardColor)
       ? value.cardColor
@@ -94,7 +95,8 @@ export function cardSettings(value) {
 }
 
 function paintCards(target, picture) {
-  const { cardMode, cardColor, transparency } = cardSettings(picture);
+  const { cardMode, cardColor, transparency, frosted } = cardSettings(picture);
+  target.toggleAttribute("data-no-frost", !frosted);
   target.style.setProperty(
     "--card-alpha",
     Math.round(100 - transparency * 100) + "%",
@@ -178,7 +180,8 @@ export function editWallpaper(t) {
       ${selectField({ name: "wp-card", label: t("wpCardColor"), keys: ["auto", "custom"], localize: (k) => t(k === "auto" ? "wpCardAuto" : "wpCardFixed") })}
       <input type="color" aria-label="${t("wpCustom")}"></div>
       <label data-strength><span>${t("wallpaperShade")}</span> <output></output>
-      <input type="range" min="0" max="100" step="1"></label></div>
+      <input type="range" min="0" max="100" step="1"></label>
+      <label class="wp-frost">${t("wpFrost")}<input type="checkbox" role="switch"></label></div>
       <input hidden type="file" accept="image/*">
       <button class="soft wide" data-pick>${t("wallpaperPick")}</button>
       <button class="text danger wide" data-remove>${t("wallpaperRemove")}</button>
@@ -188,6 +191,7 @@ export function editWallpaper(t) {
   const frame = get(".wallpaper-layer"),
     mode = get("[name=wp-filter]"),
     cardMode = get("[name=wp-card]"),
+    frost = get(".wp-frost input"),
     sample = get(".wp-sample"),
     panels = dialog.querySelectorAll("[data-panel]"),
     tint = get("[type=color]"),
@@ -213,6 +217,8 @@ export function editWallpaper(t) {
       });
       mode.closest("label").hidden = cards;
       cardMode.closest("label").hidden = !cards;
+      frost.closest("label").hidden = !cards;
+      frost.checked = card.frosted;
       mode.value = settings.mode;
       cardMode.value = card.cardMode;
       tint.hidden = (cards ? cardMode : mode).value !== "custom";
@@ -275,6 +281,10 @@ export function editWallpaper(t) {
         draw();
       }),
   );
+  frost.onchange = () => {
+    draft.frosted = frost.checked;
+    draw();
+  };
   cardMode.onchange = () => {
     draft.cardMode = cardMode.value;
     draw();
