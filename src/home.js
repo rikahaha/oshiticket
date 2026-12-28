@@ -94,11 +94,13 @@ export function home(
         ? `<details class="task-fold"><summary>${t(key)} · ${items.length}</summary>${items.map((r) => task(r)).join("")}</details>`
         : "";
     return (
+      '<div class="page-heading">' +
       heading(
         t("today"),
         dateLabel(date, { month: "long", day: "numeric", weekday: "long" }) +
           " · JST",
       ) +
+      "</div>" +
       homeAnniversary(memories.anniversaries, date, t) +
       `<section aria-labelledby="due-heading"><h2 id="due-heading">${t("dueToday")}</h2>
     ${tasks.priority ? task(tasks.priority, true) : empty("noTask")}</section>

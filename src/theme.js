@@ -78,3 +78,20 @@ export function accentTokens(seed,dark,surfaces){
   return {'theme-primary':accent,'theme-on-primary':onAction,'theme-container':tint,
     'theme-border':mix(ink,.35),'theme-tint':accent+'1a'};
 }
+
+// Resolve foreground against a sample of the composited surface, not its base paint.
+export const tones = { light: '#ffffff', dark: '#000000' };
+export const blendHex = (front, back, alpha) => '#' + front.slice(1).match(/../g).map((pair,i)=>{
+  const b=parseInt(back.slice(1+2*i,3+2*i),16);
+  return Math.round(b+(parseInt(pair,16)-b)*alpha).toString(16).padStart(2,'0');
+}).join('');
+export function surfaceTokens(samples, preference='auto', custom=tones.dark) {
+  const score = color => samples.reduce((sum,bg)=>sum+Math.min(1,contrast(color,bg)/7),0);
+  const automatic=score(tones.light)>score(tones.dark)?tones.light:tones.dark;
+  const ink=preference==='custom'?custom:tones[preference]||automatic;
+  const low=samples.filter(bg=>contrast(ink,bg)<4.5).length;
+  const halo=contrast(ink,tones.light)>contrast(ink,tones.dark)?tones.light:tones.dark;
+  const mean=samples.reduce((x,y,i)=>blendHex(y,x,1/(i+1)));
+  const muted=blendHex(ink,mean,.82);
+  return {ink,halo,muted:contrast(muted,mean)>=4.5?muted:ink,low:low>0};
+}

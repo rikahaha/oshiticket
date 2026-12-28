@@ -157,8 +157,8 @@ export function calendar({
     `<div class="month-head">${heading(dateLabel(month + "-01", { year: "numeric", month: "long" }))}
   <div class="arrows">${button("‹", "prev", "soft", `aria-label="${t("prev")}"`)}${button("›", "following", "soft", `aria-label="${t("following")}"`)}</div></div>
   <div class="seg">${["allDays", "showDays", "ticketDays"].map((k) => button(t(k), "mode", mode === k ? "chosen" : "", `data-key="${k}" aria-pressed="${mode === k}"`)).join("")}</div>
-  ${artistChips(artistNames(), filter, mode, t)}${weekRow(dateLabel)}
-  <div class="grid">${"<span></span>".repeat(offset)}${days}</div>
+  ${artistChips(artistNames(), filter, mode, t)}<div class="calendar-surface">${weekRow(dateLabel)}
+  <div class="grid">${"<span></span>".repeat(offset)}${days}</div></div>
   ${calendarLegend(t, memories.calendarColors)}
   <section><h2 class="accent">${dateShort(selected)} · ${t("selected")}</h2>
   ${detail || empty("none")}</section>`

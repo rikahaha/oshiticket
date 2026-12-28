@@ -2,7 +2,7 @@
    photo content. Existing semantic status colors and export palettes remain. */
 
 
-:root{--shell-width:560px}
+:root{--shell-width:560px;--space-xs:4px;--space-sm:8px;--space-md:12px;--space-lg:16px;--section-gap:24px;--radius-card:16px;--radius-control:12px}
 .shell{border-inline:0;max-width:var(--shell-width)}
 .shell>.navigation-header{border-bottom:0}
 .wordmark{font-size:1.5rem;letter-spacing:-.075em;font-weight:800;color:var(--ink)}
@@ -341,30 +341,52 @@ button.oshi-settings,.memo-source summary,.memo-cover.soft{display:flex;align-it
 .wp-filter input[type=color]{width:3rem;height:3rem;padding:3px;margin:0;cursor:pointer}
 .wallpaper-layer~main,.wp-sample{
   --glass:color-mix(in srgb,var(--card-fill,var(--paper)) var(--card-alpha,50%),transparent);
-  --glass-pad:clamp(10px,3vw,16px);
+  --glass-pad:clamp(var(--space-md),4vw,var(--space-lg));
 }
-[data-fixed-card]{
-  --ink:var(--card-text);--muted:var(--card-text);color:var(--ink);
+/* Preserve the app palette for opaque controls nested inside translucent cards. */
+.shell,.wp-space{--on-panel:var(--ink);--panel-muted:var(--muted)}
+.wallpaper-layer~main,.wp-sample{
+  --ink:var(--card-text);--muted:var(--card-muted);
+  color:var(--ink);text-shadow:var(--card-shadow);
 }
-main[data-fixed-card] :is(input,select,textarea,.round-card,.priority-task,.overdue-task){color:var(--app-ink)}
-.shell:has(>main[data-fixed-card]){--app-ink:var(--ink)}
-main[data-fixed-card] .seg.live-switch button:not(.chosen){color:var(--ink)}
-.wp-sample,.wallpaper-layer~main>:is(h1,h2,h3,p,.heading,.card,.oshi-card,.memo-card,.empty,.seg,section,.calendar,.task-fold,.ticket-card,.wallet-card,.calendar-artists,.month-head,.mem-calendar,.list-filters,.same-day,.actions,.week,.grid){
-  background:var(--glass);border:0;border-radius:var(--radius-control);
+.wallpaper-layer~main :is(.primary,.soft,.chosen,.icon,input,textarea,select,.record-date,.round-card,.task.priority-task,.task.overdue-task,.memory-grid button,.seg button){
+  --ink:var(--on-panel);--muted:var(--panel-muted);text-shadow:none
+}
+.wallpaper-layer~main :is(input,textarea,select,.round-card,.memory-grid button:not(:has(img)),.record-date){color:var(--on-panel)}
+.wallpaper-layer~main :is(.task.priority-task,.task.overdue-task){color:var(--ink)}
+.wallpaper-layer~main .seg.live-switch button:not(.chosen),.wallpaper-layer~main .seg.wallet-switch button:not(.chosen),
+.wallpaper-layer~main :is(.task-fold summary,.countdown-label,.accent,.next-title,.anniversary-home strong){
+  color:var(--card-text);text-shadow:var(--card-shadow)
+}
+.wallpaper-layer~main .next-live-body{background:none;padding:0}
+.wallpaper-layer~main .next-title{overflow-wrap:anywhere}
+.wallpaper-layer~main :is(.soft:not(.chosen),.seg:not(.live-switch,.wallet-switch) button:not(.chosen),.record-date){
+  background:var(--card-secondary);color:var(--on-card-secondary)
+}
+.wallpaper-layer~main :is(.wallet-card,.profile-stats,.welcome){--ink:var(--on-panel);--muted:var(--panel-muted);color:var(--ink);text-shadow:none}
+.wallpaper-layer~main>section .wallet-card{background:var(--soft-surface)}
+.wallpaper-layer~main>.wallet-card{--ink:var(--card-text);--muted:var(--card-muted);text-shadow:var(--card-shadow)}
+.wallpaper-layer~main .memory-grid button:not(:has(img)){text-shadow:none}
+.wallpaper-layer~main .record-date small{color:inherit}
+.wallpaper-layer~main .calendar-surface .grid button:not(.selected):not(:has(img)){text-shadow:inherit}
+.wp-sample,.wallpaper-layer~main>.memory-panel>.mem-calendar,.wallpaper-layer~main>:is(.page-heading,.calendar-surface,h1,h2,h3,p,.heading,.card,.oshi-card,.memo-card,.empty,.seg,section,.calendar,.task-fold,.ticket-card,.wallet-card,.calendar-artists,.month-head,.mem-calendar,.list-filters,.same-day,.actions,.week,.grid){
+  background:var(--glass);border:0;border-radius:var(--radius-card);
   padding:var(--glass-pad);-webkit-backdrop-filter:var(--card-blur,blur(6px));backdrop-filter:var(--card-blur,blur(6px))
 }
-.wallpaper-layer~main>h1:has(+small){margin-bottom:0;border-radius:var(--radius-control) var(--radius-control) 0 0;padding-bottom:0}
-.wallpaper-layer~main>h1+small{
-  display:block;margin-top:0;padding:0 var(--glass-pad) var(--glass-pad);
-  background:var(--glass);border:0;
-  border-radius:0 0 var(--radius-control) var(--radius-control);color:var(--ink);
-  -webkit-backdrop-filter:var(--card-blur,blur(6px));backdrop-filter:var(--card-blur,blur(6px))
-}
-.wallpaper-layer~main>:is(.week,.grid){padding-inline:4px}
-.wallpaper-layer~main>.week{margin-bottom:0;border-radius:var(--radius-control) var(--radius-control) 0 0}
-.wallpaper-layer~main>.week+.grid{margin-top:0;border-radius:0 0 var(--radius-control) var(--radius-control)}
-.wallpaper-layer~main .empty,.wallpaper-layer~main .record-date{background:color-mix(in srgb,var(--soft-surface) 46%,transparent);color:var(--ink)}
-.wallpaper-layer~main .task.card:not(.priority-task,.overdue-task){background-color:var(--glass)}
+.page-heading h1{margin-bottom:var(--space-xs)}
+.calendar-surface{margin-top:14px}
+.calendar-surface .week{margin-top:0;margin-bottom:var(--space-sm)}
+.wallpaper-layer~main>.calendar-surface{padding-inline:var(--space-xs)}
+.wallpaper-layer~main>.calendar-artists{margin:var(--space-md) 0}
+.wallpaper-layer~main>.mem-calendar,.wallpaper-layer~main>.memory-panel>.mem-calendar{padding-inline:var(--space-sm)}
+.wallpaper-layer~main .mem-header{padding-top:0}
+.wallpaper-layer~main .mem-header .month-head{margin-top:0}
+.wallpaper-layer~main>.seg,.wallpaper-layer~main>.actions,.wallpaper-layer~main>.list-filters{margin-block:var(--space-md)}
+.wallpaper-layer~main>.seg:first-child{margin-top:0}
+.wallpaper-layer~main .empty,.wallpaper-layer~main .task.card:not(.priority-task,.overdue-task){background:none;color:var(--ink)}
+.wallpaper-layer~main .task.card:not(.priority-task,.overdue-task){padding-inline:0}
+.wallpaper-layer~main>.task.card:not(.priority-task,.overdue-task){background:var(--glass);padding:var(--glass-pad);margin-top:var(--space-md)}
+
 .wallpaper-layer~main .priority-task.card{background-color:color-mix(in srgb,var(--priority-surface) 85%,transparent)}
 .wallpaper-layer~main .overdue-task.card{background-color:color-mix(in srgb,var(--overdue-surface) 90%,transparent)}
 .wallpaper-button{display:flex;align-items:center;gap:.75rem;margin-block:.75rem;text-align:start}
@@ -401,3 +423,7 @@ dialog.wallpaper-editor{width:100%;max-width:min(100vw,var(--shell-width));heigh
 @media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
   .wallpaper-layer~main,.wp-sample{--glass:var(--card-fill,var(--paper))}
 }
+.add-row:empty{height:var(--button-height)}
+.header-end:has([data-act=add]) .jst{display:none}
+.header-end [data-act=add]{font-size:0;inline-size:44px;border-radius:50%;padding:0}
+.header-end [data-act=add]::after{content:"＋";font-size:1.25rem}
