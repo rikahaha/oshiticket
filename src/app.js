@@ -1,3 +1,6 @@
+import {parseLiveImport,asReviewRow,looksLikeImport,classifyImport,fillMissingLive,newImportRound,validPublicLink} from './live-import.js';
+import {smartImportPanel,copyImportPrompt,readImportFile} from './smart-import.js';
+import {receiveShare} from './import-inbox.js';
 import {existingName,mergeTarget,editArtist,confirmMerge} from './identity.js';
 import {galleryEntries,addToCalendar,photoPicker,withPhotos,selectPhotos,askDelete,deleteMemo} from './memo-photos.js';
 import {visible,preferences,savePrefs,applyFields,reveal,draftList,storeDraft,readDraft,removeDraft,fillDraft} from './live-entry.js';
@@ -101,7 +104,7 @@ function results(now) {
 const fields = ['name','date','announcement','time','doors','end','venue','price','admissionPerk','saleLinkText','salePeriodText','official',...pickupNodes,'pickupUrl','notes'];
 function field(k, val='', required=false, label=k) {
   const base=k.replace(/-\d+$/,'');
-  const type=base==='date'?'date':['time','doors'].includes(base)?'time':[...nodes,...pickupNodes,'end'].includes(base)?'datetime-local':['announcement','saleUrl','paymentUrl','official','pickupUrl'].includes(k)?'url':'text';
+  const type=base==='date'?'date':['time','doors'].includes(base)?'time':[...nodes,...pickupNodes,'end'].includes(base)?'datetime-local':['announcement','saleUrl','paymentUrl','official','pickupUrl'].includes(base)?'url':'text';
   return inputField({name:k,label:t(label),value:val,type,required,multiline:k==='notes'||k==='price',attrs:k==='notes'?'rows="4"':k==='price'?'rows="3"':''});
 }
 const methodSelect = method => selectField({name:'method',label:t('method'),keys:methods,value:method,localize:t});
@@ -135,7 +138,7 @@ function copyIntoForm() {
 const announcementPanel = () => `<section class="announcement">${button(t('pasteAnnouncement'),'toggle-announcement','entry-toggle','aria-expanded="true" aria-controls="announcement-panel"')}
   <div id="announcement-panel">
   <label><span class="muted">${t('pasteIntro')}</span><textarea id="announcement-text" rows="3" placeholder="${esc(t('pasteExample'))}"></textarea></label>
-  ${button(t('previewShows'),'parse-announcement','primary wide')}</div>
+  ${button(t('previewShows'),'parse-announcement','primary wide')}<label>${esc(t('smartFile'))}<input id="smart-file" type="file" accept="application/json,.json"></label></div>
   <p id="announcement-status" role="status"></p><div id="announcement-preview"></div></section>`;
 function expandSource(open){
  root.querySelector('#announcement-panel').hidden=!open;
@@ -148,19 +151,22 @@ const readTags = row => (row.querySelector('[name=artistTags]')?.value||'').spli
 const readAppearances = container => [...container.querySelectorAll('.appearance-fields')].map((group,i)=>
   Object.fromEntries(['artist','stage','appearanceTime','meetTime'].map(k=>[k,group.querySelector('[name="'+k+'-'+i+'"]').value.trim()]))
 ).filter(a=>a.artist);
-const pastedRoundFields = rounds => rounds.map((r,i)=>{
-  const keys=r.method==='lottery'?['lotteryStart','deadline','result','payment']:['sale','saleEnd'];
+const pastedRoundFields = (rounds,smart=false) => rounds.map((r,i)=>{
+  const keys=smart?['platform','saleUrl',...nodes]:r.method==='lottery'?['lotteryStart','deadline','result','payment']:['sale','saleEnd'];
   return `<fieldset class="pasted-round" data-method="${esc(r.method||'firstCome')}"><legend>${esc(r.name||t('saleRounds'))}</legend>${['roundName',...keys].map(k=>field(k+'-'+i,r[k==='roundName'?'name':k]||'',false,k)).join('')}</fieldset>`;
 }).join('');
 const readPastedRounds = container => [...container.querySelectorAll('.pasted-round')].map((group,i)=>{
   const get=k=>group.querySelector('[name="'+k+'-'+i+'"]')?.value.trim()||'';
-  return {name:get('roundName'),method:group.dataset.method,...Object.fromEntries(nodes.map(k=>[k,get(k)]))};
+  return {name:get('roundName'),method:group.dataset.method,...Object.fromEntries(nodes.map(k=>[k,get(k)])),...(group.querySelector('[name=saleUrl-'+i+']')?{saleUrl:get('saleUrl'),platform:get('platform')}:{})};
 });
 const validatePastedRounds = container => [...container.querySelectorAll('.pasted-round')].every((group,i)=>{
-  const [start,end]=group.dataset.method==='lottery'?['lotteryStart','deadline']:['sale','saleEnd'];
-  const a=group.querySelector('[name="'+start+'-'+i+'"]'),b=group.querySelector('[name="'+end+'-'+i+'"]');
-  if(!a.value||!b.value||a.value<=b.value) return true;
-  b.setCustomValidity(t('orderError')); revealError(b); return false;
+  for(const [start,end] of [['sale','saleEnd'],['lotteryStart','deadline']]){
+    const a=group.querySelector('[name="'+start+'-'+i+'"]'),b=group.querySelector('[name="'+end+'-'+i+'"]');
+    if(a?.value&&b?.value&&a.value>b.value){b.setCustomValidity(t('orderError')); revealError(b); return false;}
+  }
+  const url=group.querySelector('[name=saleUrl-'+i+']');
+  if(url&&!validPublicLink(url.value)){url.setCustomValidity(t('checkWebLink'));revealError(url);return false;}
+  return true;
 });
 const parsingHints = l => [l.inferredDate?'inferredDate':'',l.suggestion?'checkArtist':'',l.inferredYear?'inferredYear':'',l.saleLinkText?'checkPartialLink':'',l.salePeriodText?'checkPeriod':'']
   .filter(Boolean).map(k=>`<small class="parse-note">${t(k)}</small>`).join('');
@@ -168,25 +174,34 @@ const importKeys = ['name','date','venue','doors','time','price','admissionPerk'
 const sameShow = (a,b) => ['name','date','time','venue'].every(k=>a[k]===b[k]);
 async function previewAnnouncements() {
   const raw=root.querySelector('#announcement-text').value;
-  const rows=parseAnnouncements(raw,jstDate(),[...savedArtistNames(),...memories.artistDirectory.flatMap(a=>a.aliases),...draftArtists.filter(a=>!parsedDraftArtists.includes(a))]).map(l=>{
+  let rows,warnings=[];
+  const structured=looksLikeImport(raw);
+  if(structured){
+    try{const parsed=parseLiveImport(raw,name=>existingName(memories,name));rows=parsed.events.map(asReviewRow);warnings=parsed.warnings;}
+    catch(error){const [key,index]=error.message.split(':');root.querySelector('#announcement-status').textContent=t(key)+(index?' · #'+index:'');return;}
+  }else rows=parseAnnouncements(raw,jstDate(),[...savedArtistNames(),...memories.artistDirectory.flatMap(a=>a.aliases),...draftArtists.filter(a=>!parsedDraftArtists.includes(a))]).map(l=>{
     for(const slot of l.appearances)slot.artist=existingName(memories,slot.artist);
     const [main,...extra]=l.saleRounds;
     return main?{...l,...Object.fromEntries(nodes.map(k=>[k,main[k]||''])),method:main.method||'firstCome',roundName:main.name,extraRounds:extra}:
       {...l,method:l.lotteryStart?'lottery':l.sale?'firstCome':'unspecified',roundName:'',extraRounds:[]};
   });
+  const sharedLink=root.querySelector('#live-form [name=announcement]');
+  if(sharedLink?.dataset.manual&&validPublicLink(sharedLink.value))for(const row of rows)row.announcement ||= sharedLink.value;
   await review(root.querySelector('main'),t,raw,rows,[[...draftArtists],[...parsedDraftArtists]],(forceBatch,keep)=>{
     if(!keep){draftArtists=draftArtists.filter(a=>!parsedDraftArtists.includes(a));parsedDraftArtists=[];}
-    displayRows(rows,forceBatch);
+    displayRows(rows,structured||forceBatch);
   });
   updateSelection();
   const main=root.querySelector('main');
   if(!main?.querySelector('#live-form'))return;
   if(snapshotReview(main)?.raw===raw&&!main.querySelector('#announcement-form'))expandSource(false);
-  applyFields(main,t);persist();
+  applyFields(main,t);
+  if(warnings.length)root.querySelector('#announcement-status').textContent+=' · '+warnings.map(t).join(' · ');
+  persist();
 }
 function displayRows(rows,forceBatch,restoring=false){
   const status=root.querySelector('#announcement-status');
-  if(!forceBatch&&rows.length===1&&(restoring||!lives.some(l=>sameShow(l,rows[0])))) {
+  if(!rows.some(row=>row.smart)&&!forceBatch&&rows.length===1&&(restoring||!lives.some(l=>sameShow(l,rows[0])))) {
     const l=rows[0],form=root.querySelector('#live-form');
     const slot=form.querySelector('#parsed-info');
     slot.innerHTML=`<div class="parsed-hints">${parsingHints(l)}</div>`;
@@ -210,24 +225,28 @@ function displayRows(rows,forceBatch,restoring=false){
   status.textContent=rows.length?t('showsFound').replace('{n}',rows.length):t('noShowsFound');
   root.querySelector('#announcement-preview').innerHTML=rows.length?`<form id="announcement-form" novalidate>
     <label class="only-missing"><input type="checkbox" id="only-missing">${t('onlyMissing')}</label>
+    ${rows.some(r=>r.smart)?button(t('smartSelectNew'),'smart-select-new','soft'):''}
     ${rows.map((l,i)=>{
-      const duplicate=lives.some(existing=>sameShow(existing,l))||rows.slice(0,i).some(existing=>sameShow(existing,l));
-      return `<fieldset class="announcement-result">
-      <label class="announcement-select"><input name="include" type="checkbox" ${duplicate?'':'checked'} aria-label="${esc(t('includeShow')+' '+l.name)}">
+      const classification=l.smart?classifyImport(l,[...lives,...rows.slice(0,i)]):null;
+      const duplicate=classification?classification.kind!=='new':lives.some(existing=>sameShow(existing,l))||rows.slice(0,i).some(existing=>sameShow(existing,l));
+      return `<fieldset class="announcement-result" ${l.smart?'data-smart="1" data-kind="'+classification.kind+'"':''}>
+      <label class="announcement-select"><input name="include" type="checkbox" ${duplicate||l.smart&&!l.date?'':'checked'} aria-label="${esc(t('includeShow')+' '+l.name)}">
       <span class="preview-name">${esc(l.name)}</span></label>
-      ${duplicate?`<small>${t('duplicateShow')}</small>`:''}
+      ${duplicate?`<small>${t(classification?.kind==='possible'?'smartPossible':'duplicateShow')}</small>`:''}
+      ${l.smart&&!l.date?`<small>${t('smartPendingDate')}</small>`:''}
       <small class="preview-meta">${esc([l.date,l.time,l.venue].filter(Boolean).join(' · '))}</small>
       <details class="preview-fields" ${!l.name?'open':''}>
       <summary>${t('reviewShow')}${l.extraRounds.length?' · '+t('saleRounds')+' × '+(1+l.extraRounds.length):''}</summary>
       <div class="preview-body">
       ${parsingHints(l)}
-      ${importKeys.map(k=>field(k,l[k])).join('')}
+      ${[...importKeys,...(l.smart?['official','platform']:[])].map(k=>field(k,l[k])).join('')}
       ${l.notes?field('notes',l.notes):''}
       <label>${t('artistTagsEdit')}<textarea name="artistTags" rows="${Math.min(5,Math.max(2,parsedTags(l).length))}">${esc(parsedTags(l).join('\n'))}</textarea></label>
       <small>${t('tagScheduleHint')}</small>
       ${schedules(l).length?'<h3>'+t('artistSchedule')+'</h3>':''}
       ${appearanceFields(schedules(l))}
-      ${methodSelect(l.method)}${field('roundName',l.roundName)}${pastedRoundFields(l.extraRounds)}
+      ${methodSelect(l.method)}${field('roundName',l.roundName)}${pastedRoundFields(l.extraRounds,l.smart)}
+      ${l.smart?`<label>${esc(t('reviewShow'))}<select name="importAction"><option value="new">${esc(t('smartAddNew'))}</option><option value="separate">${esc(t('smartSeparate'))}</option><option value="fill">${esc(t('smartFill'))}</option></select></label>`:''}
       </div></details></fieldset>`;
     }).join('')}
     <div class="batch-bar">
@@ -259,7 +278,7 @@ function saveAnnouncements(form) {
   const chosen=[...form.querySelectorAll('.announcement-result')]
     .filter(row=>row.querySelector('[name="include"]').checked);
   if(!chosen.length) {updateSelection();return;}
-  const additions=[];
+  const additions=[],smartRows=[];
   for(const row of chosen) {
     const data=Object.fromEntries([...row.querySelectorAll('input:not([type="checkbox"]),textarea[name=price],textarea[name=notes]')].map(el=>[el.name,el.value.trim()]));
     const invalid=([...row.querySelectorAll('input')].find(el=>el.validity.badInput)?.name)||(!data.name?'name':data.date&&!validDate(data.date)?'date':
@@ -267,7 +286,7 @@ function saveAnnouncements(form) {
       data.sale&&data.saleEnd&&data.sale>data.saleEnd?'saleEnd':
       data.lotteryStart&&data.deadline&&data.lotteryStart>data.deadline?'deadline':
       data.pickupStart&&data.pickupEnd&&data.pickupStart>data.pickupEnd?'pickupEnd':
-      ['announcement','saleUrl'].find(k=>data[k]&&!link(data[k],'')));
+      ['announcement','saleUrl','official'].find(k=>data[k]&&!validPublicLink(data[k])));
     if(invalid) {
       const el=row.querySelector('[name="'+invalid+'"]');
       el.setCustomValidity(t(invalid==='time'?'doorsBeforeShow':invalid==='date'?'checkDate':invalid==='name'?'name':['saleEnd','deadline','pickupEnd'].includes(invalid)?'orderError':'checkWebLink'));
@@ -277,17 +296,37 @@ function saveAnnouncements(form) {
     const extra=readPastedRounds(row);
     const show=Object.fromEntries(fields.map(key=>[key,data[key]||'']));
     const appearances=readAppearances(row);
-    additions.push({...show,id:crypto.randomUUID(),appearances,
+    const smart=row.dataset.smart==='1';
+    const candidate={...show,id:crypto.randomUUID(),appearances,
       artists:[...new Set([...readTags(row),...appearances.map(a=>a.artist)])],images:[],pickedUp:false,notGoing:false,
-      rounds:[{...roundTemplate(),name:data.roundName||'',method:row.querySelector('[name=method]').value,saleUrl:data.saleUrl,...Object.fromEntries(nodes.map(k=>[k,data[k]||'']))},
-        ...extra.map(r=>({...roundTemplate(),...r,saleUrl:data.saleUrl}))]});
+      rounds:smart?[newImportRound({...data,name:data.roundName,method:row.querySelector('[name=method]').value}),...extra.map(newImportRound)]:
+        [{...roundTemplate(),name:data.roundName||'',method:row.querySelector('[name=method]').value,saleUrl:data.saleUrl,...Object.fromEntries(nodes.map(k=>[k,data[k]||'']))},
+          ...extra.map(r=>({...roundTemplate(),...r,saleUrl:data.saleUrl}))]};
+    if(smart)smartRows.push({candidate,action:row.querySelector('[name=importAction]').value});
+    else additions.push(candidate);
   }
   run(async()=>{
-    await commit([...lives,...additions]);finishDraft();
-    if(additions.length===1) { current=additions[0].id; afterCreate(); }
+    let filled=0,skipped=0;
+    // Re-read the current store before classifying edited candidates and committing.
+    if(smartRows.length)await loadState();
+    const next=[...lives,...additions];
+    for(const {candidate,action} of smartRows){
+      const match=classifyImport(candidate,next);
+      if(action==='fill'){
+        if(!match.match){form.querySelector('#batch-count').textContent=t('smartConflict');return;}
+        const merged=fillMissingLive(match.match,candidate);
+        if(JSON.stringify(merged)!==JSON.stringify(match.match)){next[next.indexOf(match.match)]=merged;filled++;}
+        else skipped++;
+      }else if(match.kind==='duplicate'){skipped++;}
+      else if(match.kind==='possible'&&action!=='separate'){form.querySelector('#batch-count').textContent=t('smartConflict');return;}
+      else {next.push(candidate);additions.push(candidate);}
+    }
+    if(!filled&&!additions.length){form.querySelector('#batch-count').textContent=t('smartNoChanges');return;}
+    await commit(next);finishDraft();
+    if(additions.length===1&&!filled) { current=additions[0].id; afterCreate(); }
     else if(fromWallet){current='';navigate('wallet-add');}
     else { page='list'; liveTab='list'; current=''; history=additions.every(l=>archived(l,Date.now())); filter.list=''; search=''; navigate(''); }
-    notice=t('showsSaved').replace('{n}',additions.length);
+    notice=smartRows.length?t('smartResults').replace('{new}',additions.length).replace('{fill}',filled).replace('{skip}',skipped):t('showsSaved').replace('{n}',additions.length);
     render();
   });
 }
@@ -295,7 +334,7 @@ function form(l) {
   draftArtists=[...(l?.artists || [])]; parsedDraftArtists=[];
   const f=k=>field(k,l?.[k]??(k==='date'?(page==='calendar'?selected:jstDate()):''),k==='name');
   const available = savedArtistNames();
-  return heading(t(l?'edit':'add'))+(l?'':'<output id=entry-status role=status></output>'+draftList(t,draftId)+announcementPanel())+`<form id="live-form">
+  return heading(t(l?'edit':'add'))+(l?'':'<output id=entry-status role=status></output>'+draftList(t,draftId)+smartImportPanel(t,visibleArtists(available))+announcementPanel())+`<form id="live-form">
   ${l?'':copyPicker()}
   ${f('name')}${f('date')}
   <div data-optional="artists"><label for="artist-input">${t('artists')}</label><div id="chips">${chips()}</div>
@@ -630,6 +669,10 @@ root.addEventListener('change',event=>{
     }
     if(input.name==='usePhotos')links.querySelector('.memo-photo-grid').hidden=!input.checked;
   }
+  if(input.id==='smart-mode'){
+    const today=jstDate(),later=jstDate(Date.now()+90*86400000),earlier=jstDate(Date.now()-365*86400000);
+    root.querySelector('#smart-from').value=input.value==='upcoming'?today:earlier;root.querySelector('#smart-to').value=input.value==='history'?today:later;
+  }
   if(event.target.id==='memo-kind'){memoFilter(oshiName).kind=event.target.value;refreshMemoList();}
 });
 root.addEventListener('click',event=>{
@@ -848,6 +891,17 @@ root.addEventListener('click',event=>{
       if(restored)[draftArtists,parsedDraftArtists]=restored;
       break;
     }
+    case 'smart-copy': copyImportPrompt(root,t,lang);break;
+    case 'smart-select-new': {
+      const seen=[...lives];
+      for(const row of root.querySelectorAll('.announcement-result[data-smart]')){
+        const read=k=>row.querySelector('[name='+k+']').value;
+        const candidate=Object.fromEntries(['name','date','time','venue'].map(k=>[k,read(k)]));
+        const kind=classifyImport(candidate,seen).kind;
+        const box=row.querySelector('[name=include]');box.checked=kind==='new'&&!!candidate.date;if(box.checked)seen.push(candidate);box.dataset.manual='1';
+      }
+      markDirty();updateSelection();break;
+    }
     case 'parse-announcement': previewAnnouncements(); break;
     case 'artist-add': addArtist(); break;
     case 'artist-remove': {
@@ -897,6 +951,7 @@ root.addEventListener('touchend',e=>{
 },{passive:true});
 root.addEventListener('keydown',e=>{if(e.target.id==='artist-input'&&e.key==='Enter'){e.preventDefault();addArtist();}});
 root.addEventListener('input',e=>{
+  if(e.target.id?.startsWith('smart-'))return;
   markDirty();
   if(e.target.name==='profileName')e.target.form.elements.profileGroup.setCustomValidity('');
   if(['access-form','profile-form','memo-form'].includes(e.target.form?.id))e.target.setCustomValidity?.('');
@@ -1066,6 +1121,15 @@ root.addEventListener('change',e=>{
     if(view==='timetable') imageIndex=l.images.length;
     render();
   });
+  if(el.id==='smart-file'&&el.files.length)run(async()=>{
+    try{
+      const raw=await readImportFile(el.files[0]);
+      const source=root.querySelector('#announcement-text');if(!source)return;
+      source.value=raw;source.dispatchEvent(new Event('input',{bubbles:true}));
+      await previewAnnouncements();
+    }catch(error){root.querySelector('#announcement-status').textContent=t(error.message==='smartTooLarge'?'smartTooLarge':'smartInvalid');}
+    finally{el.value='';}
+  });
   if(el.id==='import'&&el.files.length) run(async()=>{
     try {
       const next=await importBackup(await el.files[0].text());
@@ -1089,3 +1153,22 @@ render();
 
 // Cache only the app shell on supported secure origins; personal data remains in IndexedDB.
 if(navigator.serviceWorker) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+async function importShared(){
+  if(!window.location?.hash)return;
+  if(location.hash==='#share-error'){report(root,t('smartShareError'));window.history.replaceState(null,'',location.pathname+location.search);return;}
+  if(!location.hash.startsWith('#share='))return;
+  try{
+    const shared=await receiveShare();
+    if(!shared)return;
+    if(isEditor()&&dirty)return;
+    addLive();
+    const source=root.querySelector('#announcement-text'),url=root.querySelector('#live-form [name=announcement]');
+    source.value=shared.text||'';
+    if(shared.url&&validPublicLink(shared.url)){url.value=shared.url;url.dataset.manual='1';}
+    root.querySelector('#announcement-status').textContent=t(source.value?'smartShareText':'smartShareUrl');
+    markDirty();
+    if(persist())await shared.consume();
+  }catch{report(root,t('smartShareError'));}
+}
+await importShared();
+window.addEventListener('hashchange',importShared);

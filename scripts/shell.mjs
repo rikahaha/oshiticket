@@ -4,6 +4,12 @@ import { createHash } from "node:crypto";
 const read = (path) => readFileSync(path, "utf8");
 const files = new Map([["index.html", read("index.html")]]);
 const assets = new Set(["./", "./index.html"]);
+const staticAssets = [
+  "manifest.webmanifest",
+  "assets/app-icon-192.png",
+  "assets/app-icon-512.png",
+];
+for (const asset of staticAssets) assets.add("./" + asset);
 function collect(url) {
   if (assets.has(url)) return;
   if (!/^\.\/src\/[a-z0-9-]+\.(js|css)(\?v=[\w-]+)?$/i.test(url))
@@ -30,6 +36,13 @@ const template = original.replace(
 const hash = createHash("sha256")
   .update(template)
   .update(JSON.stringify([...files]))
+  .update(
+    JSON.stringify(
+      staticAssets.map((path) =>
+        createHash("sha256").update(readFileSync(path)).digest("hex"),
+      ),
+    ),
+  )
   .digest("hex")
   .slice(0, 16);
 const worker = template.replace(
@@ -45,8 +58,12 @@ if (process.argv.includes("--check")) {
 } else writeFileSync("sw.js", worker);
 if (process.argv.includes("--build")) {
   mkdirSync("_site/src", { recursive: true });
-  for (const path of [...files.keys(), "sw.js"])
+  mkdirSync("_site/assets", { recursive: true });
+  for (const path of [...files.keys(), ...staticAssets, "sw.js"])
     copyFileSync(path, "_site/" + path);
+  // Preserve the public App Store support and privacy routes.
+  for (const page of ["ios-privacy.html", "ios-support.html"])
+    copyFileSync(page, "_site/" + page);
   writeFileSync("_site/.nojekyll", "");
 }
 if (process.argv.includes("--inline-css")) {
